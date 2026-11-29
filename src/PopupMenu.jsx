@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
+import { FaCookieBite } from "react-icons/fa";
 import logoSmall from "./assets/pictures/PregurnataLogoPinkNoText.png";
 
 // Logo animation: change the duration for speed and the end offset to move the
@@ -8,6 +9,8 @@ const LOGO_ANIMATION_DURATION_MS = 2000;
 const LOGO_TEXT_END_OFFSET = 300;
 const HEADER_ANIMATION_DURATION_MS = 700;
 const MENU_ANIMATION_DURATION_MS = 1000;
+const cookieButtonClassName =
+  "cookie-consent-pulse inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-3xl bg-fourth px-3 py-2 text-center font-rocaTwoRegular text-xl font-bold uppercase text-white shadow-lg transition-transform duration-700 ease-out hover:scale-105 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-fourth/60 motion-reduce:transition-none motion-reduce:hover:scale-100 max-[359px]:gap-1 max-[359px]:px-1.5 max-[359px]:text-[0.6rem] lg:text-sm";
 
 const links = [
   { label: "ЗА НАС", path: "/about" },
@@ -28,7 +31,11 @@ const links = [
   },
 ];
 
-const PopupMenu = ({ onIntroComplete }) => {
+const PopupMenu = ({
+  onIntroComplete,
+  onOpenCookieConsent,
+  hasCookieConsentChoice,
+}) => {
   const navigate = useNavigate();
   const location = useLocation();
   const [isOpen, setIsOpen] = useState(false);
@@ -167,8 +174,13 @@ const PopupMenu = ({ onIntroComplete }) => {
     setIsOpen(false);
   };
 
+  const openCookieConsent = () => {
+    setIsOpen(false);
+    onOpenCookieConsent();
+  };
+
   // Link sizing: mobile py-3/text-xl controls row spacing and label size;
-  // desktop text-base/lg:text-lg controls label size. Change the color classes
+  // desktop text-base/lg:text-[15px]/xl:text-lg controls label size. Change the color classes
   // here to adjust normal/active link colors.
   const renderLink = (link, mobile) => {
     if (link.children) {
@@ -187,7 +199,7 @@ const PopupMenu = ({ onIntroComplete }) => {
             className={`transition-colors duration-300 ${
               mobile
                 ? "py-3 text-left text-xl"
-                : "whitespace-nowrap text-base lg:text-lg"
+                : "whitespace-nowrap text-base lg:text-[15px] xl:text-lg"
             } ${
               isActive(link)
                 ? "text-fourth"
@@ -219,7 +231,7 @@ const PopupMenu = ({ onIntroComplete }) => {
       className={`transition-colors duration-300 ${
         mobile
           ? "py-3 text-left text-xl"
-          : "whitespace-nowrap text-base lg:text-lg"
+          : "whitespace-nowrap text-base lg:text-[15px] xl:text-lg"
       } ${
         isActive(link)
           ? "cursor-default text-fourth"
@@ -233,23 +245,47 @@ const PopupMenu = ({ onIntroComplete }) => {
 
   const half = Math.ceil(links.length / 2);
 
-  // Header/nav sizing: adjust h-16 and md:h-20 for bar height, max-w-6xl
+  // Header/nav sizing: adjust h-16 and md:h-20 for bar height, max-w-7xl
   // for content width, and px-4/md:px-8 for horizontal side padding. The
   // header classes control its fixed position/layer; bg-primary/drop-shadow-md
   // below adjust the bar background and shadow.
   return (
     <header className={`fixed inset-x-0 top-0 z-[9999] font-rocaTwoRegular font-black transition-transform duration-700 ease-out motion-reduce:transition-none ${homeIntroStage >= 1 ? "translate-y-0" : "-translate-y-[calc(100%+3rem)]"}`}>
       <div className="bg-white drop-shadow-md">
-        <nav className="relative mx-auto grid h-16 w-full max-w-6xl grid-cols-2 items-center gap-4 px-4 md:h-20 md:px-8 lg:grid-cols-[minmax(0,1fr)_8rem_minmax(0,1fr)]">
-          {/* Desktop link spacing and text sizing are controlled by gap-6/lg:gap-8
-              and the text-base/lg:text-lg classes in renderLink. */}
+        <nav className="relative mx-auto grid h-16 w-full max-w-7xl grid-cols-2 items-center gap-4 px-4 md:h-20 md:px-8 lg:grid-cols-[minmax(0,1fr)_8rem_minmax(0,1fr)]">
+          {!hasCookieConsentChoice && (
+            <button
+              type="button"
+              onClick={openCookieConsent}
+              aria-label="Настройки за бисквитки"
+              className={`${cookieButtonClassName} absolute left-4 top-1/2 z-20 -translate-y-1/2 lg:hidden`}
+            >
+              <FaCookieBite
+                aria-hidden="true"
+                className="h-4 w-4 shrink-0 max-[359px]:h-3 max-[359px]:w-3"
+              />
+              Бисквитки
+            </button>
+          )}
+          {/* Desktop links are grouped beside the logo, with wider spacing at xl. */}
           <div
-            className={`col-start-1 hidden items-center justify-end gap-4 transition-opacity duration-1000 motion-reduce:transition-none lg:flex lg:gap-6 ${
+            className={`col-start-1 hidden items-center justify-end gap-3 transition-opacity duration-1000 motion-reduce:transition-none lg:flex xl:gap-6 ${
               homeIntroStage >= 3
                 ? "opacity-100"
                 : "pointer-events-none opacity-0"
             }`}
           >
+            {!hasCookieConsentChoice && (
+              <button
+                type="button"
+                onClick={openCookieConsent}
+                aria-label="Настройки за бисквитки"
+                tabIndex={homeIntroStage < 3 ? -1 : undefined}
+                className="whitespace-nowrap text-base uppercase text-fourth transition-colors duration-300 hover:text-fourth/30 lg:text-[15px] xl:text-lg"
+              >
+                Бисквитки
+              </button>
+            )}
             {links.slice(0, half).map((l) => renderLink(l, false))}
           </div>
           {/* Mobile title position is adjusted with left-4; its text size,
@@ -351,13 +387,24 @@ const PopupMenu = ({ onIntroComplete }) => {
           </div>
 
           <div
-            className={`col-start-3 hidden items-center justify-start gap-4 transition-opacity duration-1000 motion-reduce:transition-none lg:flex lg:gap-6 ${
+            className={`col-start-3 hidden items-center justify-start gap-3 transition-opacity duration-1000 motion-reduce:transition-none lg:flex xl:gap-6 ${
               homeIntroStage >= 3
                 ? "opacity-100"
                 : "pointer-events-none opacity-0"
             }`}
           >
             {links.slice(half).map((l) => renderLink(l, false))}
+            {hasCookieConsentChoice && (
+              <button
+                type="button"
+                onClick={openCookieConsent}
+                aria-label="Настройки за бисквитки"
+                tabIndex={homeIntroStage < 3 ? -1 : undefined}
+                className="whitespace-nowrap text-base uppercase text-fourth transition-colors duration-300 hover:text-fourth/30 lg:text-[15px] xl:text-lg"
+              >
+                Бисквитки
+              </button>
+            )}
           </div>
           <div
             className={`col-start-2 flex justify-end transition-opacity duration-1000 motion-reduce:transition-none lg:hidden ${
@@ -407,6 +454,25 @@ const PopupMenu = ({ onIntroComplete }) => {
               and py-3/text-xl in renderLink for row spacing and text size. */}
           <div className="flex max-h-[calc(100vh-4rem)] flex-col divide-y divide-gray-200 overflow-y-auto px-6 pb-3 pt-6">
             {links.map((l) => renderLink(l, true))}
+            <button
+              type="button"
+              onClick={openCookieConsent}
+              aria-label="Настройки за бисквитки"
+              tabIndex={homeIntroStage < 3 || !isOpen ? -1 : undefined}
+              className={
+                hasCookieConsentChoice
+                  ? "py-3 text-left text-xl uppercase text-fourth transition-colors duration-300 hover:text-fourth/30"
+                  : `${cookieButtonClassName} my-3 self-start`
+              }
+            >
+              {!hasCookieConsentChoice && (
+                <FaCookieBite
+                  aria-hidden="true"
+                  className="h-4 w-4 shrink-0"
+                />
+              )}
+              Бисквитки
+            </button>
           </div>
         </div>
       </div>

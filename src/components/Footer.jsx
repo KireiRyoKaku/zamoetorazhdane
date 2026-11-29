@@ -2,7 +2,7 @@ import React from "react";
 import { Link } from "react-router-dom";
 import SocialLinks from "./SocialLinks";
 
-const Footer = () => {
+const Footer = ({ onOpenCookieConsent }) => {
   return (
     <footer className="relative z-10 mt-16 bg-fourth py-12 pb-24 text-white shadow-2xl">
       <div className="container mx-auto max-w-6xl px-4">
@@ -66,6 +66,13 @@ const Footer = () => {
               >
                 Общи условия
               </Link>
+              <button
+                type="button"
+                onClick={onOpenCookieConsent}
+                className="text-left text-sm text-white/80 transition-colors hover:text-third"
+              >
+                Настройки за бисквитки
+              </button>
             </nav>
           </div>
 
@@ -105,6 +112,13 @@ const Footer = () => {
               >
                 Условия
               </Link>
+              <button
+                type="button"
+                onClick={onOpenCookieConsent}
+                className="transition-colors hover:text-third"
+              >
+                Настройки за бисквитки
+              </button>
 
             </div>
           </div>

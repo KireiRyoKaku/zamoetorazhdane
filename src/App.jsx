@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Events from "./Events";
 import About from "./About";
 import EventTypes from "./EventsNew";
@@ -93,6 +93,16 @@ const Layout = () => {
   const { pathname } = useLocation();
   const isSubscriptionModal = pathname.startsWith("/subscribe-and-pay/");
   const [headerIntroComplete, setHeaderIntroComplete] = useState(false);
+  const [isCookieConsentOpen, setIsCookieConsentOpen] = useState(false);
+  const [cookieConsentChoice, setCookieConsentChoice] = useState(null);
+  const openCookieConsent = useCallback(
+    () => setIsCookieConsentOpen(true),
+    [],
+  );
+  const closeCookieConsent = useCallback(
+    () => setIsCookieConsentOpen(false),
+    [],
+  );
 
   useEffect(() => {
     if (pathname === "/") {
@@ -147,11 +157,22 @@ const Layout = () => {
         </RouteTransition>
       </div>
 
-      {!isSubscriptionModal && <Footer />}
+      {!isSubscriptionModal && (
+        <Footer onOpenCookieConsent={openCookieConsent} />
+      )}
 
       {/* Global Components */}
-      <PopupMenu onIntroComplete={setHeaderIntroComplete} />
-      <CookieConsent />
+      <PopupMenu
+        onIntroComplete={setHeaderIntroComplete}
+        hasCookieConsentChoice={cookieConsentChoice !== null}
+        onOpenCookieConsent={openCookieConsent}
+      />
+      <CookieConsent
+        isOpen={isCookieConsentOpen}
+        onClose={closeCookieConsent}
+        onConsentChange={setCookieConsentChoice}
+        onInitialPrompt={setIsCookieConsentOpen}
+      />
     </div>
   );
 };
