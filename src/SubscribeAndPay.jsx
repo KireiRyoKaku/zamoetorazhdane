@@ -4,6 +4,7 @@ import { useLocation, useParams, useNavigate } from "react-router-dom";
 import { differenceInHours } from "date-fns";
 import { API_URL } from "../utils/apiConfig.js";
 import { getEvents } from "../utils/events.js";
+import { getEventDisplayName } from "../utils/eventCity.js";
 import LoadingSpinner from "./components/LoadingSpinner";
 import { Button } from "./components/Button";
 import {
@@ -390,7 +391,7 @@ const SubscribeAndPay = () => {
           )}
           <h1 className="EventSummary min-w-0 max-w-full">
             <p className="EventName min-w-0 max-w-full break-words py-2 text-center font-magnoliaScript text-3xl text-fourth [overflow-wrap:anywhere]">
-              {eventSummary}
+              {getEventDisplayName(eventSummary)}
             </p>
 
             {/* Event Date, Time and Location - styled like MyBirthCalendar */}

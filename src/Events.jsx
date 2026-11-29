@@ -3,6 +3,8 @@ import { createPortal } from "react-dom";
 import { useNavigate, useLocation } from "react-router-dom";
 import calBgImage from "./assets/pictures/logo-and-text-green-outline.png";
 import logoSmall from "./assets/pictures/PregurnataLogoPinkNoText.png";
+import plovdivCityIcon from "./assets/pictures/icons/plovdiv-city.png";
+import sofiaCityIcon from "./assets/pictures/icons/sofia-city.png";
 
 import {
   FaCalendarAlt,
@@ -11,6 +13,7 @@ import {
   FaDesktop,
 } from "react-icons/fa";
 import { getCachedEvents, getEvents } from "../utils/events.js";
+import { getEventCity, getEventDisplayName } from "../utils/eventCity.js";
 import { Button } from "./components/Button";
 
 const bulgarianMonthAbbreviations = [
@@ -34,6 +37,17 @@ const hasConfiguredEventLocation = (location) =>
   !/локацията за тази среща все още избира|проверете по-късно пак/i.test(
     location,
   );
+
+const eventCityDetails = {
+  sofia: {
+    label: "София",
+    icon: sofiaCityIcon,
+  },
+  plovdiv: {
+    label: "Пловдив",
+    icon: plovdivCityIcon,
+  },
+};
 
 const Events = () => {
   const [currentDate, setCurrentDate] = useState(new Date());
@@ -552,24 +566,20 @@ const Events = () => {
         .map(Number);
 
       return (
-        new Date(yearA, monthA - 1, dayA) -
-        new Date(yearB, monthB - 1, dayB)
+        new Date(yearA, monthA - 1, dayA) - new Date(yearB, monthB - 1, dayB)
       );
     });
 
     // Now map over the sorted events with staggered animations
     return sortedEvents.map((event, index) => {
+      const eventCity = getEventCity(event.summary, event.location);
+      const cityDetails = eventCity ? eventCityDetails[eventCity] : null;
       const eventMonthIndex =
         Number(event.dateOfEvent?.split(",")[0]?.split(".")[1]) - 1;
       const eventMonthAbbreviation =
         bulgarianMonthAbbreviations[eventMonthIndex] ?? "";
-      let eventCircleClass =
-        "EventCircle flex h-10 w-10 items-center justify-center rounded-full text-xl text-fourth font-rocaTwoRegular";
-      if (/^https?:\/\/.+/i.test(event.location)) {
-        eventCircleClass += " bg-secondary"; // Online events
-      } else {
-        eventCircleClass += " bg-primary"; // On-premise events
-      }
+      const eventCircleClass =
+        "EventCircle flex h-10 w-10 items-center justify-center rounded-full bg-fourth text-xl text-white font-rocaTwoRegular";
       let eventTitleClass =
         "EventTitle relative flex min-w-0 items-center justify-start text-left font-magnoliaScript text-xl sm:text-2xl ";
       if (/^https?:\/\/.+/i.test(event.location)) {
@@ -590,10 +600,8 @@ const Events = () => {
       return (
         <div
           key={index}
-          className={`event-box isolate relative mb-6 w-full overflow-visible rounded bg-white/90 p-4 pt-6 ring-1 transition-all duration-500 ease-out [filter:drop-shadow(0_4px_3px_rgb(0_87_63_/_0.07))_drop-shadow(0_2px_2px_rgb(0_87_63_/_0.06))] sm:w-full sm:max-w-xl ${
-            isEventInPast(event)
-              ? "ring-gray-300"
-              : "ring-primary"
+          className={`event-box relative isolate mb-9 w-full overflow-visible rounded bg-white/90 p-4 pt-6 ring-1 transition-all duration-500 ease-out [filter:drop-shadow(0_4px_3px_rgb(0_87_63_/_0.07))_drop-shadow(0_2px_2px_rgb(0_87_63_/_0.06))] sm:w-full sm:max-w-xl ${
+            isEventInPast(event) ? "ring-gray-300" : "ring-primary"
           } ${
             showAnimation
               ? "translate-y-0 scale-100 opacity-100"
@@ -605,16 +613,31 @@ const Events = () => {
           onClick={() => handleEventInteraction(event.ID)}
         >
           {/* Date badge overlaps the card's upper-left corner. */}
-          <div className="EventDay absolute -left-3 -top-4 z-20 flex min-w-10 flex-col items-center">
+          <div className="EventDay absolute -left-3 -top-6 z-20 flex min-w-10 flex-col items-center">
             <span className="mb-0.5 text-xs font-bold uppercase leading-none text-fourth">
               {eventMonthAbbreviation}
             </span>
-            <span
-              className={`${eventCircleClass} ${isEventInPast(event) ? "!bg-secondary" : ""}`}
-            >
+            <span className={eventCircleClass}>
               {event.dayOfEvent}
             </span>
           </div>
+
+          {cityDetails && (
+            <div
+              aria-label={`Събитие в ${cityDetails.label}`}
+              className="absolute -top-2 -right-3 z-20 inline-flex w-40 items-center justify-center gap-1.5 whitespace-nowrap rounded-3xl bg-fourth px-5 py-1 text-xl font-semibold leading-none text-white shadow-sm"
+            >
+              <span
+                aria-hidden="true"
+                className="h-7 w-8 flex-none bg-current"
+                style={{
+                  mask: `url("${cityDetails.icon}") center / contain no-repeat`,
+                  WebkitMask: `url("${cityDetails.icon}") center / contain no-repeat`,
+                }}
+              />
+              <span>{cityDetails.label}</span>
+            </div>
+          )}
 
           {/* Reserve room for the date badge and keep long titles inside the card. */}
           <div className="relative z-10 mt-2 flex w-full min-w-0 justify-start pl-10">
@@ -622,7 +645,7 @@ const Events = () => {
               className={`${eventTitleClass} ${isEventInPast(event) ? "!text-fourth" : ""}`}
             >
               <div className="min-w-0 max-w-full whitespace-normal break-words [overflow-wrap:anywhere]">
-                {event.summary}
+                {getEventDisplayName(event.summary)}
               </div>
             </div>
           </div>
@@ -885,12 +908,12 @@ const Events = () => {
                                 : day.isPast
                                   ? "highlightedPast cursor-pointer opacity-60"
                                   : day.isCurrentDay && day.isOnline
-                                    ? "online ring-fourth scale-75 rounded-full ring ring-offset-2"
+                                    ? "online scale-75 rounded-full ring ring-fourth ring-offset-2"
                                     : day.isCurrentDay &&
                                         day.isHighlightedOnPremise
-                                      ? "highlightedOnPremise ring-fourth scale-75 rounded-full ring ring-offset-2"
+                                      ? "highlightedOnPremise scale-75 rounded-full ring ring-fourth ring-offset-2"
                                       : day.isCurrentDay
-                                        ? "ring-fourth scale-75 rounded-full ring ring-offset-2"
+                                        ? "scale-75 rounded-full ring ring-fourth ring-offset-2"
                                         : day.isOnline
                                           ? "online cursor-pointer"
                                           : day.isHighlightedOnPremise
@@ -988,7 +1011,7 @@ const Events = () => {
             }}
           >
             <div
-              className="relative isolate mx-4 max-h-[80vh] w-full min-w-0 max-w-lg overflow-x-hidden overflow-y-auto rounded-lg bg-white p-6 shadow-xl"
+              className="relative isolate mx-4 max-h-[80vh] w-full min-w-0 max-w-lg overflow-y-auto overflow-x-hidden rounded-lg bg-white p-6 shadow-xl"
               onClick={(e) => e.stopPropagation()}
               style={{ zIndex: 999999 }}
             >
@@ -1003,77 +1026,77 @@ const Events = () => {
                 />
               )}
               <div className="min-w-0 max-w-full">
-              <div className="mb-4 flex items-start justify-between gap-4">
-                <h3 className="text-lg font-medium text-fourth">
-                  {modalEvent?.summary}
-                </h3>
-                <button
-                  type="button"
-                  onClick={closeModal}
-                  className="text-xl font-bold text-fourth hover:text-fourth"
-                  aria-label="Затвори"
-                >
-                  ×
-                </button>
-              </div>
-              <div className="mb-3 space-y-1 border-b border-primary pb-3 text-sm text-fourth">
-                <div className="flex items-center gap-2">
-                  <FaCalendarAlt className="h-4 w-4 flex-none text-fourth" />
-                  <span>{modalEvent?.dateOfEvent}</span>
+                <div className="mb-4 flex items-start justify-between gap-4">
+                  <h3 className="text-lg font-medium text-fourth">
+                    {getEventDisplayName(modalEvent?.summary)}
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={closeModal}
+                    className="text-xl font-bold text-fourth hover:text-fourth"
+                    aria-label="Затвори"
+                  >
+                    ×
+                  </button>
                 </div>
-                <div className="flex items-center gap-2">
-                  <FaClock className="h-4 w-4 flex-none text-fourth" />
-                  <span>
-                    {modalEvent?.timeStart} - {modalEvent?.timeEnd} (UTC+3)
-                  </span>
+                <div className="mb-3 space-y-1 border-b border-primary pb-3 text-sm text-fourth">
+                  <div className="flex items-center gap-2">
+                    <FaCalendarAlt className="h-4 w-4 flex-none text-fourth" />
+                    <span>{modalEvent?.dateOfEvent}</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <FaClock className="h-4 w-4 flex-none text-fourth" />
+                    <span>
+                      {modalEvent?.timeStart} - {modalEvent?.timeEnd} (UTC+3)
+                    </span>
+                  </div>
                 </div>
-              </div>
-              <div
-                className="event-description-content min-w-0 max-w-full text-left font-light text-fourth [&_p]:mb-3 [&_p:last-child]:mb-0"
-                dangerouslySetInnerHTML={{
-                  __html: modalEvent?.description || "",
-                }}
-              />
-              <div className="mt-4 flex items-start gap-2 border-t border-primary pt-3 text-sm text-fourth">
-                {/^https?:\/\/.+/i.test(modalEvent?.location ?? "") ? (
-                  <>
-                    <FaDesktop className="mt-0.5 h-4 w-4 flex-none text-fourth" />
-                    <a
-                      href={modalEvent.location}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="break-all underline hover:text-fourth"
-                    >
-                      онлайн събитие в Прегърната
-                    </a>
-                  </>
-                ) : (
-                  <>
-                    <FaMapMarkerAlt className="mt-0.5 h-4 w-4 flex-none text-fourth" />
-                    <a
-                      href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(modalEvent?.location ?? "")}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="min-w-0 break-words underline hover:text-fourth [overflow-wrap:anywhere]"
-                    >
-                      {modalEvent?.location}
-                    </a>
-                  </>
-                )}
-              </div>
-              {modalEvent && !isEventInPast(modalEvent) && (
-                <Button
-                  onClick={() => {
-                    closeModal();
-                    handleClickSubscribeAndPay(modalEvent);
+                <div
+                  className="event-description-content min-w-0 max-w-full text-left font-light text-fourth [&_p:last-child]:mb-0 [&_p]:mb-3"
+                  dangerouslySetInnerHTML={{
+                    __html: modalEvent?.description || "",
                   }}
-                  className="mt-4 w-full"
-                >
-                  {/^https?:\/\/.+/i.test(modalEvent.location)
-                    ? "СТАНИ ЧАСТ ОТ ПРЕГЪРНАТА"
-                    : "ЗАПИШИ СЕ"}
-                </Button>
-              )}
+                />
+                <div className="mt-4 flex items-start gap-2 border-t border-primary pt-3 text-sm text-fourth">
+                  {/^https?:\/\/.+/i.test(modalEvent?.location ?? "") ? (
+                    <>
+                      <FaDesktop className="mt-0.5 h-4 w-4 flex-none text-fourth" />
+                      <a
+                        href={modalEvent.location}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="break-all underline hover:text-fourth"
+                      >
+                        онлайн събитие в Прегърната
+                      </a>
+                    </>
+                  ) : (
+                    <>
+                      <FaMapMarkerAlt className="mt-0.5 h-4 w-4 flex-none text-fourth" />
+                      <a
+                        href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(modalEvent?.location ?? "")}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="min-w-0 break-words underline [overflow-wrap:anywhere] hover:text-fourth"
+                      >
+                        {modalEvent?.location}
+                      </a>
+                    </>
+                  )}
+                </div>
+                {modalEvent && !isEventInPast(modalEvent) && (
+                  <Button
+                    onClick={() => {
+                      closeModal();
+                      handleClickSubscribeAndPay(modalEvent);
+                    }}
+                    className="mt-4 w-full"
+                  >
+                    {/^https?:\/\/.+/i.test(modalEvent.location)
+                      ? "СТАНИ ЧАСТ ОТ ПРЕГЪРНАТА"
+                      : "ЗАПИШИ СЕ"}
+                  </Button>
+                )}
               </div>
             </div>
           </div>,
