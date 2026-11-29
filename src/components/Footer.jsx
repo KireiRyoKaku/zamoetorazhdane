@@ -61,6 +61,12 @@ const Footer = ({ onOpenCookieConsent }) => {
                 Политика за поверителност
               </Link>
               <Link
+                to="/cookie-policy"
+                className="text-sm text-white/80 transition-colors hover:text-third"
+              >
+                Политика за бисквитки
+              </Link>
+              <Link
                 to="/terms-of-service"
                 className="text-sm text-white/80 transition-colors hover:text-third"
               >
@@ -105,6 +111,12 @@ const Footer = ({ onOpenCookieConsent }) => {
                 className="transition-colors hover:text-third"
               >
                 Поверителност
+              </Link>
+              <Link
+                to="/cookie-policy"
+                className="transition-colors hover:text-third"
+              >
+                Бисквитки
               </Link>
               <Link
                 to="/terms-of-service"

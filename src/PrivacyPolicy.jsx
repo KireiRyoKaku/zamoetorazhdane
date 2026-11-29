@@ -1,318 +1,195 @@
 import React from "react";
+import { Link } from "react-router-dom";
 
-const PrivacyPolicy = () => {
-  return (
-    <div className="container mx-auto max-w-[600px] px-4 py-8">
-      <h1 className="mb-8 text-center text-3xl font-bold">
-        Политика за поверителност
-      </h1>
+const PrivacyPolicy = () => (
+  <div className="container mx-auto max-w-[700px] px-4 py-8">
+    <h1 className="mb-4 text-center text-3xl font-bold">
+      Политика за поверителност
+    </h1>
+    <p className="mb-8 text-center text-sm text-fourth/80">
+      Последна актуализация: 29.11.2026 г.
+    </p>
 
-      <div className="space-y-16 leading-relaxed text-fourth">
-        <section>
-          <h2 className="mb-3 text-xl font-semibold text-fourth">
-            1. Идентичност на администратора на данни
-          </h2>
-          <div className="rounded-lg bg-primary p-4">
-            <p>
-              <strong>Наименование:</strong> "Прегърната" ЕООД
-            </p>
-
-            <p>
-              <strong>ЕИК:</strong> 123456789
-            </p>
-            <p>
-              <strong>E-Mail:</strong> embraced.mothersclub@gmail.com
-            </p>
-
-            <p className="mt-2 text-sm">
-              <strong>Забележка:</strong> Не сме назначили длъжностно лице по
-              защита на данните (DPO), тъй като не попадаме в задължителните
-              случаи според GDPR.
-            </p>
-          </div>
-        </section>
-
-        <section>
-          <h2 className="mb-3 text-xl font-semibold text-fourth">
-            2. Цел и правно основание на обработката
-          </h2>
-          <div className="space-y-4">
-            <div className="rounded-lg bg-primary p-4">
-              <h3 className="font-medium text-fourth">
-                Записване за събития и курсове
-              </h3>
-              <p className="mt-1 text-sm">
-                <strong>Правно основание:</strong> Чл. 6, ал. 1, б. "б" от GDPR
-                (договорна необходимост)
-              </p>
-              <p className="text-sm">
-                <strong>Цел:</strong> Изпълнение на договора за предоставяне на
-                услуги
-              </p>
-            </div>
-
-            <div className="rounded-lg bg-primary p-4">
-              <h3 className="font-medium text-fourth">
-                Маркетингови комуникации
-              </h3>
-              <p className="mt-1 text-sm">
-                <strong>Правно основание:</strong> Чл. 6, ал. 1, б. "а" от GDPR
-                (съгласие)
-              </p>
-              <p className="text-sm">
-                <strong>Цел:</strong> Изпращане на информация за нови събития и
-                услуги
-              </p>
-            </div>
-
-            <div className="rounded-lg bg-primary p-4">
-              <h3 className="font-medium text-fourth">
-                Подобряване на услугите
-              </h3>
-              <p className="mt-1 text-sm">
-                <strong>Правно основание:</strong> Чл. 6, ал. 1, б. "а" от GDPR
-                (предварително съгласие)
-              </p>
-              <p className="text-sm">
-                <strong>Цел:</strong> Google Analytics измерва използването на
-                сайта и посещаемостта, за да подпомогне подобряването на
-                съдържанието. Аналитиката се активира само след дадено съгласие
-                за тази категория. Съгласието може да бъде оттеглено по всяко
-                време от „Настройки за бисквитки“.
-              </p>
-              <p className="text-sm">
-                Google Tag Manager се зарежда след съгласие за аналитичната
-                или маркетинговата категория и получава сигналите за избраните
-                категории. Конкретните тагове и данни зависят от активната
-                конфигурация на контейнера.
-              </p>
-              <p className="text-sm">
-                Събраните данни и срокът им на съхранение зависят от активната
-                конфигурация и срока за съхранение, зададен в Google Analytics.
-              </p>
-            </div>
-          </div>
-        </section>
-
-        <section>
-          <h2 className="mb-3 text-xl font-semibold text-fourth">
-            3. Видове събирани данни
-          </h2>
-          <div className="space-y-3">
-            <div className="rounded-lg bg-third p-3">
-              <h3 className="font-medium text-fourth">
-                Лични данни при регистрация:
-              </h3>
-              <ul className="ml-4 mt-1 list-disc space-y-1 text-sm">
-                <li>Име и фамилия</li>
-                <li>Електронна поща</li>
-                <li>Телефонен номер</li>
-              </ul>
-            </div>
-
-
-          </div>
-        </section>
-
-        <section>
-          <h2 className="mb-3 text-xl font-semibold text-fourth">
-            4. Срок на съхранение
-          </h2>
-          <div className="space-y-3">
-            <div className="rounded-lg bg-secondary p-4">
-              <h3 className="font-medium text-fourth">
-                Принципи за съхранение:
-              </h3>
-              <ul className="ml-4 mt-2 list-disc space-y-1 text-sm">
-                <li>
-                  <strong>Договорни данни:</strong> 5 години след изпълнение на
-                  договора (съгласно счетоводното законодателство)
-                </li>
-                <li>
-                  <strong>Маркетингови данни:</strong> До оттегляне на
-                  съгласието или 3 години без активност
-                </li>
-                <li>
-                  <strong>Аналитични данни:</strong> Според активната настройка
-                  за съхранение в Google Analytics
-                </li>
-                <li>
-                  <strong>Медицинска информация:</strong> 3 години или до заявка
-                  за заличаване
-                </li>
-              </ul>
-            </div>
-          </div>
-        </section>
-
-        <section>
-          <h2 className="mb-3 text-xl font-semibold text-fourth">
-            5. Получатели на данните
-          </h2>
-          <p>Вашите лични данни могат да бъдат споделени с:</p>
-          <ul className="ml-6 mt-2 list-disc space-y-1">
-            <li>
-              <strong>Доставчици на технически услуги:</strong> Хостинг
-              провайдери, системи за имейл маркетинг
-            </li>
-            <li>
-              <strong>Google:</strong> Доставчик на Google Tag Manager и Google
-              Analytics при дадено съгласие за съответната категория. Ако са
-              конфигурирани Google рекламни тагове, данни могат да бъдат
-              обработени при разрешена маркетингова категория. Обработването на
-              данни от Google се урежда и от настройките на услугата и
-              приложимите условия на Google.
-            </li>
-            <li>
-              <strong>Счетоводни услуги:</strong> За издаване на фактури и
-              счетоводно отчитане
-            </li>
-            <li>
-              <strong>Компетентни органи:</strong> При законово изискване или
-              съдебно разпореждане
-            </li>
-            <li>
-              <strong>Партньори:</strong> Само с изрично съгласие за конкретни
-              събития
-            </li>
-          </ul>
-          <p className="mt-2 text-sm text-fourth">
-            <strong>Забележка:</strong> Всички трети страни са договорно
-            задължени да спазват стандартите за защита на данни.
-          </p>
-        </section>
-
-        <section>
-          <h2 className="mb-3 text-xl font-semibold text-fourth">
-            6. Пълен списък с правата на субектите на данни
-          </h2>
-          <div className="space-y-4">
-            <div className="rounded-lg bg-primary p-4">
-              <h3 className="font-medium text-fourth">
-                Основни права според GDPR:
-              </h3>
-              <div className="mt-2 space-y-2 text-sm">
-                <div>
-                  <strong>Право на достъп (чл. 15):</strong> Можете да поискате
-                  копие от всички лични данни, които обработваме за вас
-                </div>
-                <div>
-                  <strong>Право на поправка (чл. 16):</strong> Можете да
-                  поискате корекция на неточни или непълни данни
-                </div>
-                <div>
-                  <strong>Право на заличаване (чл. 17):</strong> "Правото да
-                  бъдете забравени" при определени условия
-                </div>
-                <div>
-                  <strong>Право на ограничаване (чл. 18):</strong> Можете да
-                  поискате временно спиране на обработката
-                </div>
-                <div>
-                  <strong>Право на преносимост (чл. 20):</strong> Можете да
-                  получите данните си в структуриран формат
-                </div>
-                <div>
-                  <strong>Право на възражение (чл. 21):</strong> Можете да
-                  възразите срещу обработката за маркетингови цели
-                </div>
-                <div>
-                  <strong>
-                    Права относно автоматизирано вземане на решения (чл. 22):
-                  </strong>{" "}
-                  Защита от решения, базирани само на автоматична обработка
-                </div>
-              </div>
-            </div>
-
-
-          </div>
-        </section>
-
-        <section>
-          <h2 className="mb-3 text-xl font-semibold text-fourth">
-            7. Данни за връзка с КЗЛД
-          </h2>
-          <div className="rounded-lg bg-primary p-4">
-            <p className="mb-2">
-              При нарушения на вашите права можете да подадете жалба до:
-            </p>
-            <div className="space-y-1 text-sm">
-              <p>
-                <strong>Комисия за защита на личните данни (КЗЛД)</strong>
-              </p>
-              <p>
-                <strong>Адрес:</strong> гр. София 1592, ул. "Проф. Фритьоф
-                Нансен" 2
-              </p>
-
-              <p>
-                <strong>Email:</strong> kzld@cpdp.bg
-              </p>
-              <p>
-                <strong>Уебсайт:</strong> https://www.cpdp.bg
-              </p>
-            </div>
-          </div>
-        </section>
-
-        <section>
-          <h2 className="mb-3 text-xl font-semibold text-fourth">
-            8. Сигурност
-          </h2>
+    <div className="space-y-10 leading-relaxed text-fourth">
+      <section>
+        <h2 className="mb-3 text-xl font-semibold">Администратор на данните</h2>
+        <div className="rounded-lg bg-primary p-4">
           <p>
-            Прилагаме подходящи технически и организационни мерки за защита на
-            личните данни срещу неоторизиран достъп, промяна, разкриване или
-            унищожаване:
+            <strong>Наименование:</strong> „Прегърната“ ООД
           </p>
-          <ul className="ml-6 mt-2 list-disc space-y-1">
-            <li>SSL криптиране на всички данни в транзит</li>
-            <li>Редовни backup копия и тестване на възстановяването</li>
-            <li>Ограничен достъп само за упълномощени лица</li>
-            <li>Редовно обучение на персонала по защита на данни</li>
-            <li>Договори за защита на данни с всички доставчици</li>
-          </ul>
-        </section>
-
-
-
-        <section>
-          <h2 className="mb-3 text-xl font-semibold text-fourth">
-            9. Контакт
-          </h2>
-          <div className="rounded-lg bg-primary p-4">
-            <p className="mb-2">
-              За въпроси относно тази политика за поверителност или за
-              упражняване на правата си, моля свържете се с нас на:
-            </p>
-            <div className="space-y-1 text-sm">
-              <p>
-                <strong>Email за защита на данни:</strong>{" "}
-                embraced.mothersclub@gmail.com
-              </p>
-              <p>
-                <strong>Общ Email:</strong> embraced.mothersclub@gmail.com
-              </p>
-
-
-            </div>
-          </div>
-        </section>
-
-        <section>
-          <h2 className="mb-3 text-xl font-semibold text-fourth">
-            10. Промени
-          </h2>
           <p>
-            Запазваме си правото да актуализираме тази политика за
-            поверителност. Промените влизат в сила от момента на публикуването
-            им на уебсайта.
+            <strong>ЕИК:</strong> 208607004
           </p>
+          <p>
+            <strong>Адрес:</strong> гр. Пловдив 4001, ул. „Парк Отдих и
+            Култура“ 1М
+          </p>
+          <p>
+            <strong>Контакт за поверителност:</strong>{" "}
+            <a className="underline" href="mailto:embraced.mothersclub@gmail.com">
+              embraced.mothersclub@gmail.com
+            </a>
+          </p>
+          <p className="mt-2 text-sm">
+            Не е назначено длъжностно лице по защита на данните. За въпроси и
+            искания относно личните данни можете да използвате посочения имейл.
+          </p>
+        </div>
+      </section>
 
-        </section>
-      </div>
+      <section>
+        <h2 className="mb-3 text-xl font-semibold">
+          Какви данни обработваме и защо
+        </h2>
+        <ul className="ml-6 list-disc space-y-3">
+          <li>
+            <strong>Записване за събитие:</strong> имена на участниците, имейл,
+            телефон, избрано събитие и дата, брой участници, информация за
+            цената и посочен източник на препоръка, ако е предоставен.
+            Използваме ги, за да обработим записването, организираме събитието и
+            изпратим необходимите съобщения.
+          </li>
+          <li>
+            <strong>Запитвания и заявки за услуга:</strong> име, имейл,
+            съобщение и избрана услуга. Използваме ги, за да отговорим и при
+            нужда да предприемем стъпки преди сключване на договор.
+          </li>
+          <li>
+            <strong>Анализ на посещаемостта:</strong> Google Analytics се
+            активира само след като разрешите аналитичните технологии. Измерва
+            използването на сайта и може да обработва онлайн идентификатори и
+            информация за устройството и посещенията.
+          </li>
+        </ul>
+        <p className="mt-4">
+          Не използваме уебсайта за абонамент за бюлетин или за събиране на
+          маркетингов списък. Ако това се промени, ще актуализираме тази
+          политика и ще поискаме необходимото съгласие преди такава обработка.
+        </p>
+      </section>
+
+      <section>
+        <h2 className="mb-3 text-xl font-semibold">Правни основания</h2>
+        <ul className="ml-6 list-disc space-y-2">
+          <li>
+            Записвания и действия по заявка преди услуга: изпълнение на договор
+            или предприемане на стъпки по искане на лицето (чл. 6, пар. 1, б.
+            „б“ GDPR).
+          </li>
+          <li>
+            Отговор на общи запитвания: легитимен интерес да отговорим и да
+            управляваме комуникацията (чл. 6, пар. 1, б. „е“ GDPR), когато
+            обработката не е необходима за стъпки преди договор.
+          </li>
+          <li>
+            Аналитични технологии: съгласие (чл. 6, пар. 1, б. „а“ GDPR).
+            Можете да оттеглите избора си от „Настройки за бисквитки“.
+          </li>
+          <li>
+            Счетоводни и други законови задължения: изпълнение на законово
+            задължение (чл. 6, пар. 1, б. „в“ GDPR).
+          </li>
+        </ul>
+      </section>
+
+      <section>
+        <h2 className="mb-3 text-xl font-semibold">
+          Чувствителна и здравна информация
+        </h2>
+        <p>
+          Формулярите не изискват здравна информация. Полетата за съобщение са
+          свободен текст, затова молим да не изпращате медицински или други
+          чувствителни данни чрез тях. Ако такава информация бъде изпратена
+          доброволно, ще я използваме само доколкото е необходимо да отговорим
+          на запитването и ще я изтрием, когато вече не е необходима, освен ако
+          законът не изисква друго.
+        </p>
+      </section>
+
+      <section>
+        <h2 className="mb-3 text-xl font-semibold">Срокове за съхранение</h2>
+        <p>
+          Съхраняваме данните само докато са необходими за посочената цел,
+          изпълнение на законови задължения или установяване и защита на правни
+          претенции. Данните за записване се преглеждат след приключване на
+          събитието и свързаните плащания; данните, които трябва да се пазят
+          като счетоводни документи, се съхраняват за установения от закона
+          срок. Запитванията се изтриват след приключване на комуникацията,
+          когато вече няма необходимост да бъдат пазени.
+        </p>
+        <p className="mt-3">
+          Срокът за аналитичните данни зависи от настройките за съхранение в
+          Google Analytics. Тези настройки трябва да бъдат преглеждани и
+          съобразявани с настоящата политика.
+        </p>
+      </section>
+
+      <section>
+        <h2 className="mb-3 text-xl font-semibold">Получатели и доставчици</h2>
+        <p>За работата на сайта и услугите използваме:</p>
+        <ul className="ml-6 mt-2 list-disc space-y-2">
+          <li>GitHub Pages за публикуване на уебсайта;</li>
+          <li>Render за API услугата, използвана от формулярите;</li>
+          <li>
+            Google Sheets за обработка на записванията и Gmail за изпращане на
+            потвърждения и служебни съобщения;
+          </li>
+          <li>
+            Google Tag Manager за зареждане на Google Analytics, само след
+            аналитично съгласие.
+          </li>
+        </ul>
+        <p className="mt-3">
+          Доставчиците могат да обработват данни от името на администратора.
+          Услугите на Google могат да включват обработване извън Европейското
+          икономическо пространство; при такъв трансфер се прилагат
+          предвидените за съответната услуга механизми за защита съгласно GDPR.
+          Конкретните условия зависят от използвания Google акаунт и услугата.
+        </p>
+      </section>
+
+      <section>
+        <h2 className="mb-3 text-xl font-semibold">Вашите права</h2>
+        <p>
+          При условията на GDPR можете да поискате достъп до данните си,
+          коригиране, изтриване или ограничаване на обработването, както и
+          преносимост. Можете да възразите срещу обработване, основано на
+          легитимен интерес, и да оттеглите дадено съгласие по всяко време.
+          Оттеглянето не засяга обработването, извършено преди него. За да
+          упражните право, пишете на{" "}
+          <a className="underline" href="mailto:embraced.mothersclub@gmail.com">
+            embraced.mothersclub@gmail.com
+          </a>
+          . Ще отговорим в срок до един месец, освен ако законът допуска
+          удължаване.
+        </p>
+        <p className="mt-3">
+          Имате право да подадете жалба до{" "}
+          <a
+            className="underline"
+            href="https://cpdp.bg/en/contacts/"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Комисията за защита на личните данни
+          </a>
+          , бул. „Проф. Цветан Лазаров“ № 2, София 1592, kzld@cpdp.bg.
+        </p>
+      </section>
+
+      <section>
+        <h2 className="mb-3 text-xl font-semibold">Бисквитки и промени</h2>
+        <p>
+          Подробности за използваните технологии и управлението на избора ви
+          има в{" "}
+          <Link className="underline" to="/cookie-policy">
+            Политиката за бисквитки
+          </Link>
+          . Промените по тази политика ще бъдат публикувани на тази страница.
+        </p>
+      </section>
     </div>
-  );
-};
+  </div>
+);
 
 export default PrivacyPolicy;

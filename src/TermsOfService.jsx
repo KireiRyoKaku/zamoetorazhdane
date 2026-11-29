@@ -54,11 +54,15 @@ const TermsOfService = () => {
             </h4>
             <div className="space-y-2 text-sm text-fourth">
               <p>
-                <strong>Пълно наименование:</strong> "Прегърната" ЕООД
+                <strong>Пълно наименование:</strong> „Прегърната“ ООД
               </p>
 
               <p>
-                <strong>ЕИК:</strong>
+                <strong>ЕИК:</strong> 208607004
+              </p>
+              <p>
+                <strong>Адрес:</strong> гр. Пловдив 4001, ул. „Парк Отдих и
+                Култура“ 1М
               </p>
               <p>
                 <strong>Регистрация:</strong> Търговски регистър при Агенция по

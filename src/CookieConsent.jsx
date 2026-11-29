@@ -6,21 +6,44 @@ const GTM_SCRIPT_ID = "google-tag-manager";
 const CONSENT_STORAGE_KEY = "cookieConsent";
 const EMPTY_CONSENT = {
   analytics: false,
-  marketing: false,
-  preferences: false,
 };
 const consentButtonClassName =
   "inline-flex min-h-12 items-center justify-center rounded-2xl bg-fourth px-4 py-3 text-center font-rocaTwoRegular text-sm font-bold text-white shadow-lg transition-colors hover:bg-fourth/90 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-fourth/40";
 
 const getConsentSignals = (consent) => ({
   analytics_storage: consent.analytics ? "granted" : "denied",
-  ad_storage: consent.marketing ? "granted" : "denied",
-  ad_user_data: consent.marketing ? "granted" : "denied",
-  ad_personalization: consent.marketing ? "granted" : "denied",
-  functionality_storage: consent.preferences ? "granted" : "denied",
-  personalization_storage: consent.preferences ? "granted" : "denied",
+  ad_storage: "denied",
+  ad_user_data: "denied",
+  ad_personalization: "denied",
+  functionality_storage: "denied",
+  personalization_storage: "denied",
   security_storage: "granted",
 });
+
+const clearGoogleAnalyticsCookies = () => {
+  const cookieNames = document.cookie
+    .split(";")
+    .map((cookie) => cookie.split("=")[0].trim())
+    .filter((name) => /^_ga(?:_|$)/.test(name));
+  const hostname = window.location.hostname;
+  const hostParts = hostname.split(".");
+  const domains = new Set([hostname]);
+
+  if (hostParts.length > 2) {
+    domains.add(hostParts.slice(-2).join("."));
+  }
+
+  const secureAttribute =
+    window.location.protocol === "https:" ? "; Secure" : "";
+
+  cookieNames.forEach((name) => {
+    document.cookie = `${name}=; Max-Age=0; Path=/; SameSite=Lax${secureAttribute}`;
+    domains.forEach((domain) => {
+      document.cookie = `${name}=; Max-Age=0; Path=/; Domain=${domain}; SameSite=Lax${secureAttribute}`;
+      document.cookie = `${name}=; Max-Age=0; Path=/; Domain=.${domain}; SameSite=Lax${secureAttribute}`;
+    });
+  });
+};
 
 const setGtmConsent = (consent) => {
   if (typeof window.gtag === "function") {
@@ -73,11 +96,12 @@ const parseSavedConsent = (savedConsent) => {
   if (savedConsent) {
     try {
       const parsed = JSON.parse(savedConsent);
-      if (parsed?.version === 1 && parsed.categories) {
+      if (
+        (parsed?.version === 1 || parsed?.version === 2) &&
+        parsed.categories
+      ) {
         return {
           analytics: parsed.categories.analytics === true,
-          marketing: parsed.categories.marketing === true,
-          preferences: parsed.categories.preferences === true,
         };
       }
     } catch (error) {
@@ -108,16 +132,18 @@ const CookieConsent = ({
       setConsent(choice);
       setDraftConsent(choice ?? { ...EMPTY_CONSENT });
       onConsentChange(choice);
+      if (!choice?.analytics) clearGoogleAnalyticsCookies();
       if (!choice) onInitialPrompt(true);
     } catch (error) {
       console.error("Unable to read cookie consent from local storage:", error);
+      clearGoogleAnalyticsCookies();
       onConsentChange(null);
       onInitialPrompt(true);
     }
   }, [onConsentChange, onInitialPrompt]);
 
   useEffect(() => {
-    if (consent?.analytics || consent?.marketing) {
+    if (consent?.analytics) {
       loadGoogleTagManager(consent);
     } else {
       setGtmConsent(consent ?? { ...EMPTY_CONSENT });
@@ -179,11 +205,16 @@ const CookieConsent = ({
     try {
       window.localStorage.setItem(
         CONSENT_STORAGE_KEY,
-        JSON.stringify({ version: 1, categories: choice }),
+        JSON.stringify({
+          version: 2,
+          categories: choice,
+          updatedAt: new Date().toISOString(),
+        }),
       );
     } catch (error) {
       console.error("Unable to save cookie consent to local storage:", error);
     }
+    if (!choice.analytics) clearGoogleAnalyticsCookies();
     setConsent(choice);
     setDraftConsent(choice);
     onConsentChange(choice);
@@ -228,13 +259,20 @@ const CookieConsent = ({
         </h2>
         <p id="cookie-consent-description" className="mb-4 leading-relaxed">
           Използваме необходими технологии за работата на сайта. С ваше
-          разрешение можем да използваме и аналитични, маркетингови и
-          персонализиращи технологии. По избор можете да дадете или откажете
-          съгласие за всяка категория.
+          разрешение можем да използваме и аналитични технологии. Можете да
+          дадете или откажете съгласие за тази категория.
         </p>
         <p className="mb-6 text-sm">
           Можете да промените избора си по всяко време чрез „Настройки за
           бисквитки“. Повече информация има в{" "}
+          <Link
+            to="/cookie-policy"
+            onClick={onClose}
+            className="font-bold underline underline-offset-2"
+          >
+            Политиката за бисквитки
+          </Link>{" "}
+          и в{" "}
           <Link
             to="/privacy-policy"
             onClick={onClose}
@@ -250,11 +288,7 @@ const CookieConsent = ({
             <button
               type="button"
               onClick={() =>
-                saveConsent({
-                  analytics: true,
-                  marketing: true,
-                  preferences: true,
-                })
+                saveConsent({ analytics: true })
               }
               className={consentButtonClassName}
             >
@@ -298,18 +332,6 @@ const CookieConsent = ({
                 title: "Аналитични / статистически",
                 description:
                   "Google Analytics измерва използването на сайта, за да разбираме посещаемостта и да подобряваме съдържанието.",
-              },
-              {
-                id: "marketing",
-                title: "Маркетингови",
-                description:
-                  "Разрешават рекламни и маркетингови технологии, включително съответните сигнали към Google.",
-              },
-              {
-                id: "preferences",
-                title: "Предпочитания",
-                description:
-                  "Разрешават запазване на настройки и персонализиране на съдържанието.",
               },
             ].map((category) => (
               <label

@@ -173,8 +173,12 @@ const ConsultationPackages = () => {
                   <input required type="email" autoComplete="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} className="mt-1 w-full rounded-xl border border-fourth/30 px-4 py-3 font-rocaTwoThin focus:border-fourth focus:outline-none focus:ring-2 focus:ring-fourth/40" />
                 </label>
                 <label className="block font-rocaTwoRegular">Съобщение
-                  <textarea required rows="5" placeholder="Опиши накратко ситуацията и въпросите си..." value={form.message} onChange={(event) => setForm({ ...form, message: event.target.value })} className="mt-1 w-full resize-y rounded-xl border border-fourth/30 px-4 py-3 font-rocaTwoThin focus:border-fourth focus:outline-none focus:ring-2 focus:ring-fourth/40" />
+                  <textarea required rows="5" placeholder="Опиши накратко каква услуга те интересува и какъв е въпросът ти..." value={form.message} onChange={(event) => setForm({ ...form, message: event.target.value })} className="mt-1 w-full resize-y rounded-xl border border-fourth/30 px-4 py-3 font-rocaTwoThin focus:border-fourth focus:outline-none focus:ring-2 focus:ring-fourth/40" />
                 </label>
+                <p className="text-sm text-fourth/80">
+                  Моля, не включвайте медицинска или друга чувствителна
+                  информация в съобщението.
+                </p>
                 {status.type === "error" && <p role="alert" className="font-rocaTwoRegular text-red-700">{status.message}</p>}
                 <Button type="submit" disabled={status.type === "submitting"} className="w-full">{status.type === "submitting" ? "Изпращане..." : "Изпрати съобщение"}</Button>
               </form>

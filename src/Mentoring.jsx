@@ -774,6 +774,10 @@ const Mentoring = () => {
                       className="mt-1 min-h-48 w-full resize-y rounded-xl border border-fourth/30 px-4 py-3 font-rocaTwoThin focus:border-fourth focus:outline-none focus:ring-2 focus:ring-fourth/40"
                     />
                   </label>
+                  <p className="text-sm text-fourth/80">
+                    Моля, не включвайте медицинска или друга чувствителна
+                    информация в съобщението.
+                  </p>
                   {contactStatus.type === "error" && (
                     <p
                       role="alert"

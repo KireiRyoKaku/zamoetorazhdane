@@ -12,6 +12,7 @@ import SubscribeAndPay from "./SubscribeAndPay";
 import PopupMenu from "./PopupMenu";
 import Footer from "./components/Footer";
 import PrivacyPolicy from "./PrivacyPolicy";
+import CookiePolicy from "./CookiePolicy";
 import TermsOfService from "./TermsOfService";
 import { HashRouter as Router, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import CookieConsent from "./CookieConsent";
@@ -152,6 +153,7 @@ const Layout = () => {
 
             {/* Legal Pages */}
             <Route path="/privacy-policy" element={<PrivacyPolicy />} />
+            <Route path="/cookie-policy" element={<CookiePolicy />} />
             <Route path="/terms-of-service" element={<TermsOfService />} />
           </Routes>
         </RouteTransition>
