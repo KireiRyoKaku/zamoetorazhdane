@@ -15,7 +15,14 @@ import {
   FaDesktop,
   FaQuestionCircle,
 } from "react-icons/fa";
-import { IoClose, IoInformationCircleOutline } from "react-icons/io5";
+import {
+  IoClose,
+  IoInformationCircleOutline,
+  IoEllipse,
+  IoSquare,
+  IoTriangle,
+  IoStar,
+} from "react-icons/io5";
 
 const SubscribeAndPay = () => {
   const location = useLocation();
@@ -31,6 +38,8 @@ const SubscribeAndPay = () => {
     eventTimeEnd: "",
     eventLocation: "",
     eventDescription: "",
+    eventType: "",
+    eventOptions: [],
     attachmentUrl: "",
   });
 
@@ -44,6 +53,8 @@ const SubscribeAndPay = () => {
       location.state?.eventTimeEnd || eventDetails.eventTimeEnd || "",
     eventLocation = eventDetails.eventLocation || "",
     eventDescription = eventDetails.eventDescription || "",
+    eventType = eventDetails.eventType || "",
+    eventOptions = eventDetails.eventOptions || [],
     attachmentUrl = eventDetails.attachmentUrl || "",
   } = location.state || {};
 
@@ -54,6 +65,16 @@ const SubscribeAndPay = () => {
   const [isDescriptionExpanded, setIsDescriptionExpanded] = useState(false);
   const [showParticipantInfoPopup, setShowParticipantInfoPopup] =
     useState(false);
+  const [selectedOptionIds, setSelectedOptionIds] = useState(["", "", "", "", ""]);
+  const [optionIcons] = useState(() => {
+    const icons = [IoEllipse, IoSquare, IoTriangle, IoStar];
+    for (let i = icons.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [icons[i], icons[j]] = [icons[j], icons[i]];
+    }
+    return icons;
+  });
+  const isCustomEvent = eventType === "CustomOptions";
 
   useEffect(() => {
     const { body, documentElement } = document;
@@ -81,6 +102,11 @@ const SubscribeAndPay = () => {
     participantCount: 1,
     participantNames: ["", "", "", "", ""], // Names for participants 1-5
   });
+  const selectedOptions = selectedOptionIds
+    .slice(0, formData.participantCount)
+    .map((id) => eventOptions.find((option) => option.id === id));
+  const formatPrice = (cents) =>
+    `${new Intl.NumberFormat("bg-BG", { maximumFractionDigits: 2 }).format(cents / 100)} €`;
 
   // Fetch event details if accessed via URL with eventId
   useEffect(() => {
@@ -111,6 +137,8 @@ const SubscribeAndPay = () => {
               eventTimeEnd: event.timeEnd || "",
               eventLocation: event.location || "",
               eventDescription: event.description || "",
+              eventType: event.type || "",
+              eventOptions: event.options || [],
               attachmentUrl: event.attachmentUrl || "",
             });
 
@@ -158,6 +186,61 @@ const SubscribeAndPay = () => {
   };
 
   const priceOneTime = () => {
+    if (isCustomEvent) {
+      if (!eventOptions.length) {
+        return <p className="text-base text-red-700" role="alert">Вариантите за това събитие не са достъпни. Моля, свържи се с нас.</p>;
+      }
+      const total = selectedOptions.reduce((sum, option) => sum + (option?.priceCents || 0), 0);
+      return (
+        <div className="space-y-3 text-base">
+          <div className="relative overflow-hidden rounded-md border border-primary bg-primary/40 p-3">
+            <IoEllipse
+              aria-hidden="true"
+              className="pointer-events-none absolute right-3 top-16 h-36 w-52 -translate-y-1/2 text-secondary opacity-15"
+            />
+            <div className="relative font-bold text-fourth">
+              {selectedOptions.every(Boolean) ? (
+                <>Актуална цена: <span className="text-secondary">{formatPrice(total)}</span></>
+              ) : (
+                "Избери вариант за всеки участник"
+              )}
+            </div>
+          </div>
+          {selectedOptionIds.slice(0, formData.participantCount).map((id, index) => (
+            <fieldset key={index}>
+              <legend className="text-sm font-bold">
+                Вариант за участник {index + 1} <span className="text-red-500">*</span>
+              </legend>
+              <div className="mt-1 space-y-1">
+                {eventOptions.map((eventOption, optionIndex) => {
+                  const OptionIcon = optionIcons[optionIndex % optionIcons.length];
+                  return (
+                    <label key={eventOption.id} className="flex min-h-10 cursor-pointer items-center gap-2 rounded-md px-1 text-sm text-fourth">
+                      <input
+                        type="radio"
+                        name={`event-option-${index}`}
+                        value={eventOption.id}
+                        checked={id === eventOption.id}
+                        required
+                        onChange={(e) => {
+                          const value = e.target.value;
+                          setSelectedOptionIds((previous) =>
+                            previous.map((selectedId, i) => i === index ? value : selectedId),
+                          );
+                        }}
+                        className="h-4 w-4 shrink-0 accent-secondary"
+                      />
+                      <OptionIcon aria-hidden="true" className="h-4 w-4 shrink-0 text-secondary" />
+                      <span><strong>{eventOption.name}</strong> : {formatPrice(eventOption.priceCents)}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
+          ))}
+        </div>
+      );
+    }
     const difference = differenceInHours(getEventDateTime(), currentDate);
     const basePrice = difference > 72 ? 18 : 21;
     const count = formData.participantCount;
@@ -198,6 +281,10 @@ const SubscribeAndPay = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
+    if (isCustomEvent && (!eventOptions.length || selectedOptions.some((option) => !option))) {
+      setError("Моля, избери вариант за всеки участник.");
+      return;
+    }
     setIsSubmitting(true);
     setError(null);
     const controller = new AbortController();
@@ -215,7 +302,12 @@ const SubscribeAndPay = () => {
       ...formData,
       event: eventSummary,
       eventDate,
-      price: calculatedPrice,
+      ...(!isCustomEvent && { price: calculatedPrice }),
+      ...(isCustomEvent && {
+        specialEventId: eventId,
+        selectedOptionIds: selectedOptionIds.slice(0, formData.participantCount),
+        selectedOptions,
+      }),
     };
 
     try {
@@ -341,6 +433,9 @@ const SubscribeAndPay = () => {
   // Function to remove a participant
   const removeParticipant = () => {
     if (formData.participantCount > 1) {
+      setSelectedOptionIds((previous) =>
+        previous.map((id, index) => index === formData.participantCount - 1 ? "" : id),
+      );
       setFormData((prev) => ({
         ...prev,
         participantCount: prev.participantCount - 1,
@@ -565,9 +660,9 @@ const SubscribeAndPay = () => {
               <div className="mt-2 space-y-4">
                 {/* Pricing display */}
                 <div className="rounded-md border border-primary bg-primary/40 p-3">
-                  <span className="text-base text-fourth">
+                  <div className="text-base text-fourth">
                     {priceOneTime()}
-                  </span>
+                  </div>
                 </div>
 
                 {/* Simple notification popup - appears only after adding first additional participant */}
@@ -738,7 +833,7 @@ const SubscribeAndPay = () => {
             <div className="flex justify-center">
               <Button
                 type="submit"
-                disabled={isSubmitting || registrationSaved}
+                disabled={isSubmitting || registrationSaved || (isCustomEvent && !eventOptions.length)}
               >
                 {isSubmitting ? (
                   <div className="flex items-center">

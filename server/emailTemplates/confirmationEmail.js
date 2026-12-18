@@ -11,6 +11,15 @@ export function formatConfirmationPrice(
   return `${unitPrice * participantCount} € (${tier})${breakdown}`;
 }
 
+const escapeHTML = (value) =>
+  value.replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;",
+  })[character]);
+
 /**
  * Email template for user registration confirmation
  * @param {Object} data - Data for the email template
@@ -28,6 +37,7 @@ export function getConfirmationEmailHTML(data) {
     finalPrice,
     participantCount,
     participantNames,
+    optionDetails,
   } = data;
 
   return `<!DOCTYPE html>
@@ -78,6 +88,7 @@ export function getConfirmationEmailHTML(data) {
       <p>При записването ти използва следните данни:</p>
       <div style="background-color: #edf2f3; border-left: 4px solid #6c698d; border-radius: 12px; padding: 16px; margin: 20px 0;">
         <p><strong>Брой участници:</strong> ${participantCount}</p>
+        ${optionDetails ? `<p><strong>Избрани варианти:</strong><br>${optionDetails.map(escapeHTML).join("<br>")}</p>` : ""}
         ${participantCount > 1 ? `<p><strong>Допълнителни места:</strong> ${participantCount - 1} допълнителни участника</p>` : ""}
         ${(() => {
           if (participantNames && participantNames.length > 0) {
@@ -149,6 +160,7 @@ export function getAdminNotificationHTML(data) {
     participantCount,
     participantNames,
     email,
+    optionDetails,
   } = data;
 
   // Format participant list
@@ -263,6 +275,7 @@ export function getAdminNotificationHTML(data) {
       <p><strong>Дата:</strong> ${eventDate}</p>
       <p><strong>Час:</strong> ${eventTime}</p>
       <p><strong>Локация:</strong> ${eventLocation}</p>
+      ${optionDetails ? `<p><strong>Избрани варианти:</strong><br>${optionDetails.map(escapeHTML).join("<br>")}</p>` : ""}
     </div>
 
     <div class="participant-list">
@@ -280,7 +293,7 @@ export function getAdminNotificationHTML(data) {
     </div>
 
     <div class="price-info">
-      💰 Цена за плащане: ${finalPrice}
+      💰 Цена за плащане: ${escapeHTML(finalPrice)}
     </div>
 
     <div class="timestamp">

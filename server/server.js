@@ -5,6 +5,7 @@ import cors from "cors";
 import { google } from "googleapis";
 import nodemailer from "nodemailer";
 import { createGmailTransport } from "./gmailTransport.js";
+import { formatEuro, getCalendarEventId, isCustomEvent, parseEventOptions } from "./specialEvents.js";
 import {
   formatConfirmationPrice,
   getConfirmationEmailHTML,
@@ -217,23 +218,24 @@ app.get("/events", async (req, res) => {
 
           let summary = ev.summary;
           let type = "Regular";
-          if (summary.startsWith("S:")) {
+          const customEvent = isCustomEvent(summary);
+          if (customEvent) {
+            summary = summary.replace("S!", "").trim();
+            type = "CustomOptions";
+          }
+          if (!customEvent && summary.startsWith("S:")) {
             summary = summary.substring(2).trim(); // Remove "S:" and trim any leading whitespace
             type = "Special";
           }
-          if (summary.toLowerCase().startsWith("майчински кръг")) {
+          if (!customEvent && summary.toLowerCase().startsWith("майчински кръг")) {
             type = "2";
           }
-          if (summary.toLowerCase().startsWith("време за мама")) {
+          if (!customEvent && summary.toLowerCase().startsWith("време за мама")) {
             type = "1";
           }
 
           // Create custom ID (cID)
-          const originalId = ev.uid.split("@")[0];
-          const midPoint = Math.floor(originalId.length / 2);
-          const firstHalf = originalId.substring(0, midPoint);
-          const secondHalf = originalId.substring(midPoint);
-          const cID = secondHalf + firstHalf;
+          const cID = getCalendarEventId(ev.uid);
 
           events.push({
             summary: summary,
@@ -266,6 +268,7 @@ app.get("/events", async (req, res) => {
             }),
             type: type,
             cID: cID,
+            options: customEvent ? parseEventOptions(ev.description) : [],
             attachmentUrl: getImageAttachmentUrl(ev.attach),
           });
         }
@@ -593,6 +596,50 @@ app.post("/submit-form", async (req, res) => {
 
     // Calculate pricing (needed for both sheets and email)
     const participantCount = formData.participantCount || 1;
+    let selectedOptions = null;
+    if (formData.specialEventId) {
+      if (!Number.isInteger(participantCount) || participantCount < 1 || participantCount > 5 ||
+          !Array.isArray(formData.selectedOptionIds) || formData.selectedOptionIds.length !== participantCount ||
+          !Array.isArray(formData.selectedOptions) || formData.selectedOptions.length !== participantCount) {
+        return res.status(400).json({ success: false, message: "Моля, избери вариант за всеки участник." });
+      }
+      if (!process.env.CALENDAR_ICS_URL) {
+        return res.status(503).json({ success: false, message: "Календарът временно не е достъпен." });
+      }
+      let calendar;
+      try {
+        calendar = await new Promise((resolve, reject) => {
+          ical.async.fromURL(process.env.CALENDAR_ICS_URL, {}, (error, data) =>
+            error ? reject(error) : resolve(data),
+          );
+        });
+      } catch (error) {
+        console.error("Error verifying special event:", error.message);
+        return res.status(503).json({ success: false, message: "Не успяхме да проверим вариантите на събитието. Опитай отново." });
+      }
+      const calendarEvent = Object.values(calendar).find((item) =>
+        item.type === "VEVENT" && item.uid && getCalendarEventId(item.uid) === formData.specialEventId && isCustomEvent(item.summary),
+      );
+      const options = calendarEvent ? parseEventOptions(calendarEvent.description) : [];
+      selectedOptions = formData.selectedOptionIds.map((id) => options.find((option) => option.id === id));
+      const eventDateFromCalendar = calendarEvent?.start.toLocaleDateString("bg-bg", {
+        day: "2-digit", month: "2-digit", year: "numeric",
+      }).replace(" г.", "");
+      const eventTimeFromCalendar = calendarEvent?.start.toLocaleTimeString("bg-BG", {
+        timeStyle: "short", timeZone: "Europe/Sofia",
+      });
+      if (!options.length ||
+        calendarEvent.summary.replace("S!", "").trim() !== event ||
+        eventDate.split(",")[0].trim() !== eventDateFromCalendar ||
+        formData.eventTime !== eventTimeFromCalendar ||
+        formData.eventLocation !== calendarEvent.location?.trim() ||
+        selectedOptions.some((option, index) =>
+        !option || option.name !== formData.selectedOptions[index]?.name ||
+        option.priceCents !== formData.selectedOptions[index]?.priceCents
+      )) {
+        return res.status(400).json({ success: false, message: "Вариантите на събитието са променени или невалидни. Моля, презареди страницата." });
+      }
+    }
 
     // Parse event date to calculate hours until event - handle Bulgarian format
     let eventDateTime;
@@ -621,7 +668,7 @@ app.post("/submit-form", async (req, res) => {
     let paymentDeadlineMessage = null;
     let lateFeeAmount = null;
 
-    if (isCurrentlyEarlyBird) {
+    if (isCurrentlyEarlyBird && !selectedOptions) {
       lateFeeAmount = formatConfirmationPrice(21, participantCount, false);
 
       paymentDeadlineMessage = paymentDeadline.toLocaleDateString("bg-BG", {
@@ -635,6 +682,13 @@ app.post("/submit-form", async (req, res) => {
 
     const priceLabel = isEarlyBird ? "EARLY BIRD" : "LAST MINUTE";
     finalPriceForSheets = `${priceLabel}: ${basePrice * participantCount} € (${basePrice} € x ${participantCount} участника)`;
+    const optionDetails = selectedOptions?.map((option, index) =>
+      `Участник ${index + 1}: ${option.name} (${formatEuro(option.priceCents)})`,
+    );
+    if (selectedOptions) {
+      const totalCents = selectedOptions.reduce((sum, option) => sum + option.priceCents, 0);
+      finalPriceForSheets = `${formatEuro(totalCents)} — ${optionDetails.join("; ")}`;
+    }
 
     // Check if Google Sheets is available for saving
     // Combine all participant names into one string for the name field
@@ -700,7 +754,8 @@ app.post("/submit-form", async (req, res) => {
           eventLocation: formData.eventLocation,
           phone: formData.phone,
           source: formData.source,
-          finalPrice: formatConfirmationPrice(basePrice, participantCount, isEarlyBird),
+          finalPrice: selectedOptions ? formatEuro(selectedOptions.reduce((sum, option) => sum + option.priceCents, 0)) : formatConfirmationPrice(basePrice, participantCount, isEarlyBird),
+          optionDetails,
           participantCount: participantCount,
           participantNames: formData.participantNames || [formData.name],
           paymentDeadline: paymentDeadlineMessage,
@@ -739,6 +794,7 @@ app.post("/submit-form", async (req, res) => {
           phone: formData.phone,
           source: formData.source,
           finalPrice: finalPriceForSheets,
+          optionDetails,
           participantCount: participantCount,
           participantNames: formData.participantNames,
         };

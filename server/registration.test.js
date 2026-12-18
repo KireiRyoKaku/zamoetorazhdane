@@ -1,9 +1,11 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { google } from "googleapis";
+import ical from "node-ical";
 import {
   formatConfirmationPrice,
   getConfirmationEmailHTML,
+  getAdminNotificationHTML,
 } from "./emailTemplates/confirmationEmail.js";
 
 process.env.CLIENT_EMAIL = "service@example.test";
@@ -70,7 +72,7 @@ after(async () => {
   );
 });
 
-const submit = () =>
+const submit = (overrides = {}) =>
   fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -82,6 +84,7 @@ const submit = () =>
       eventTime: "11:30",
       participantCount: 1,
       participantNames: ["Test User"],
+      ...overrides,
     }),
   });
 
@@ -160,4 +163,77 @@ test("reports email failure after saving without presenting it as email success"
   assert.equal(result.success, true);
   assert.equal(result.emailSent, false);
   assert.equal(savedRows.length, 2);
+  mailError = false;
+});
+
+test("custom options are listed and priced per participant using the calendar", async () => {
+  process.env.CALENDAR_ICS_URL = "https://calendar.example.test/feed";
+  const originalFromURL = ical.async.fromURL;
+  const event = {
+    type: "VEVENT",
+    uid: "abcd@example.test",
+    summary: "S! Custom event",
+    description: "Choose: (1!First option, 25€), (2!Second option, 20,50€)",
+    location: "Sofia",
+    start: new Date("2027-01-20T10:00:00Z"),
+    end: new Date("2027-01-20T12:00:00Z"),
+  };
+  ical.async.fromURL = (_url, _options, callback) => callback(null, { event });
+  try {
+    const response = await fetch(url.replace("/submit-form", "/events"));
+    const [listedEvent] = await response.json();
+    assert.equal(listedEvent.summary, "Custom event");
+    assert.equal(listedEvent.type, "CustomOptions");
+    assert.deepEqual(listedEvent.options, [
+      { id: "1", name: "First option", priceCents: 2500 },
+      { id: "2", name: "Second option", priceCents: 2050 },
+    ]);
+
+    const beforeRows = savedRows.length;
+    const beforeMessages = sentMessages.length;
+    const registration = {
+      specialEventId: listedEvent.cID,
+      selectedOptionIds: ["1", "2"],
+      selectedOptions: listedEvent.options,
+      event: listedEvent.summary,
+      eventDate: listedEvent.dateOfEvent,
+      eventTime: listedEvent.timeStart,
+      eventLocation: listedEvent.location,
+      participantCount: 2,
+      participantNames: ["Test User", "Other User"],
+      price: 1,
+    };
+    const result = await submit(registration);
+    assert.equal(result.status, 200);
+    assert.match(savedRows.at(-1)[10], /45,5 €.*First option.*Second option/);
+    assert.equal(sentMessages.length, beforeMessages + 2);
+
+    for (const invalid of [
+      { selectedOptionIds: ["1"] },
+      { selectedOptionIds: ["1", "missing"] },
+      { specialEventId: "unknown" },
+      { event: "Other event" },
+      { selectedOptions: [{ ...listedEvent.options[0], priceCents: 1 }, listedEvent.options[1]] },
+    ]) {
+      const invalidResponse = await submit({ ...registration, ...invalid });
+      assert.equal(invalidResponse.status, 400);
+    }
+    assert.equal(savedRows.length, beforeRows + 1);
+  } finally {
+    ical.async.fromURL = originalFromURL;
+    delete process.env.CALENDAR_ICS_URL;
+  }
+});
+
+test("custom option details appear in both emails without a late fee", () => {
+  const data = {
+    name: "Test", event: "Event", eventDate: "20.01.2027", eventTime: "12:00",
+    eventLocation: "Sofia", phone: "123", email: "test@example.test",
+    finalPrice: "25 €", participantCount: 1, participantNames: ["Test"],
+    optionDetails: ["Участник 1: Art <craft> (25 €)"],
+  };
+  const userEmail = getConfirmationEmailHTML(data);
+  assert.match(userEmail, /Art &lt;craft&gt; \(25 €\)/);
+  assert.doesNotMatch(userEmail, /EARLY BIRD|LAST MINUTE|дължимата сума е/);
+  assert.match(getAdminNotificationHTML(data), /Art &lt;craft&gt; \(25 €\)/);
 });

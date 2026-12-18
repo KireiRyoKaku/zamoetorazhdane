@@ -1,5 +1,15 @@
 Future Features
 
+## Custom calendar event options
+
+Add `S!` to an event title to offer a choice per participant, for example
+`S! Creative workshop`. In the calendar description, write each option as
+`(1!Painting, 25€), (2!Crafts, 20,50€)`. Option numbers must be unique;
+prices are in euros and may have up to two decimal places. Every participant
+selects one option, and the total is the sum of those prices. Custom events do
+not use the standard early-bird/last-minute prices. If options are missing or
+invalid, registration is unavailable until the calendar description is fixed.
+
 ## Gmail API email delivery
 
 The server can send email over HTTPS using the Gmail API, which works on Render's

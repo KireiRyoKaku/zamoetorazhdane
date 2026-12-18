@@ -1,5 +1,9 @@
 # Google Sheets Column Structure - Registration Data
 
+For calendar events marked `S!`, column K contains the total and the selected
+option and price for each participant. These events do not use the standard
+early-bird or last-minute pricing.
+
 After the latest update, the Google Sheets will now include the following columns:
 
 ## Column Layout:

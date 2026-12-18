@@ -259,6 +259,7 @@ const Events = () => {
         eventDescription: event.description,
         eventDateLocaleString: event.dateOfEventLocaleString,
         eventType: event.type,
+        eventOptions: event.options,
         attachmentUrl: event.attachmentUrl,
       },
     });
