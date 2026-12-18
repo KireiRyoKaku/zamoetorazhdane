@@ -1,6 +1,6 @@
 import ical from "node-ical";
 import { google } from "googleapis";
-import { getEventPrices } from "./eventPricing.js";
+import { getEventPrices, isPromoAvailable } from "./eventPricing.js";
 import { getCalendarEventId, isCustomEvent } from "./specialEvents.js";
 
 export async function validatePromoCode(data, { client, sheetsId, calendarUrl }) {
@@ -37,7 +37,7 @@ export async function validatePromoCode(data, { client, sheetsId, calendarUrl })
     timeStyle: "short", timeZone: "Europe/Sofia",
   });
   const prices = getEventPrices(eventDate);
-  if (!prices || event !== summary || eventDate.split(",")[0].trim() !== date ||
+  if (!prices || !isPromoAvailable(eventDate) || event !== summary || eventDate.split(",")[0].trim() !== date ||
       eventTime !== time || eventLocation !== calendarEvent.location.trim() ||
       /^https?:\/\//i.test(eventLocation)) return null;
 

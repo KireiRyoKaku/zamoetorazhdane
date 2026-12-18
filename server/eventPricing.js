@@ -1,4 +1,4 @@
-export function getEventPrices(eventDate) {
+function getEventYear(eventDate) {
   if (typeof eventDate !== "string") return null;
   const match = /^(\d{1,2})\.(\d{1,2})\.(\d{4})(?:,\s*.*)?$/.exec(eventDate.trim());
   if (!match) return null;
@@ -11,7 +11,18 @@ export function getEventPrices(eventDate) {
     parsed.getUTCDate() !== Number(day)
   ) return null;
 
-  return Number(year) >= 2027
+  return Number(year);
+}
+
+export function isPromoAvailable(eventDate) {
+  const year = getEventYear(eventDate);
+  return year !== null && year >= 2027;
+}
+
+export function getEventPrices(eventDate) {
+  const year = getEventYear(eventDate);
+  if (year === null) return null;
+  return year >= 2027
     ? { earlyBird: 20, regular: 25 }
     : { earlyBird: 18, regular: 21 };
 }

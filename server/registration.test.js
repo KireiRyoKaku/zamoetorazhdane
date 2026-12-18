@@ -319,8 +319,10 @@ test("promo codes use private sheet and first-participant rates in pricing and e
     assert.equal((await validate({ ...data, promoCode: "incorrect" })).status, 400);
     assert.equal((await validate({ ...data, eventDate: "02.01.2027" })).status, 400);
     calendarEvent.start = new Date("2026-12-31T10:00:00Z");
-    const oldPricePreview = await validate({ ...data, eventDate: "31.12.2026" });
-    assert.deepEqual(await oldPricePreview.json(), { success: true, isEarlyBird: true, basePrice: 18, promoPrice: 18 });
+    const oldEvent = { ...data, eventDate: "31.12.2026" };
+    assert.equal((await validate(oldEvent)).status, 400);
+    assert.equal((await submit({ ...oldEvent, promoIsEarlyBird: true })).status, 400);
+    assert.equal(savedRows.length, rowsBefore + 1);
     calendarEvent.start = new Date("2027-01-01T10:00:00Z");
 
     promoRows = [];

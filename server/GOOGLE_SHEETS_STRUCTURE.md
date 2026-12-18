@@ -48,7 +48,7 @@ separate sharing permissions. Grant access only to trusted people and the
 existing service account. The server alone reads the codes; neither the code
 list nor an applied code is included in the booking emails or registration row.
 
-A valid code sets the first participant's price to €18 early bird or €21 last
+A valid code applies only to events from 1 January 2027 onward and sets the first participant's price to €18 early bird or €21 last
 minute. Other participants pay the regular event price. Codes cannot be used for
 `S!` custom-option events and are rejected if the promotional price exceeds
 the normal price. The final price and the first-participant promotional price
