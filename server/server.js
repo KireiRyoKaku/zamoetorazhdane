@@ -5,6 +5,8 @@ import cors from "cors";
 import { google } from "googleapis";
 import nodemailer from "nodemailer";
 import { createGmailTransport } from "./gmailTransport.js";
+import { getEventPrices } from "./eventPricing.js";
+import { validatePromoCode } from "./promoCodes.js";
 import { formatEuro, getCalendarEventId, isCustomEvent, parseEventOptions } from "./specialEvents.js";
 import {
   formatConfirmationPrice,
@@ -48,6 +50,9 @@ try {
 }
 
 const app = express();
+if (/^[1-9]\d*$/.test(process.env.TRUST_PROXY_HOPS || "")) {
+  app.set("trust proxy", Number(process.env.TRUST_PROXY_HOPS));
+}
 const port = process.env.PORT || 5174;
 const host = process.env.HOST || "0.0.0.0";
 
@@ -577,6 +582,51 @@ app.post("/anelia-contact", async (req, res) => {
   }
 });
 
+const promoAttempts = new Map();
+const limitPromoAttempts = (req, res, next) => {
+  const now = Date.now();
+  for (const [address, entry] of promoAttempts) {
+    if (entry.resetAt <= now) promoAttempts.delete(address);
+  }
+  const key = req.ip;
+  let entry = promoAttempts.get(key);
+  if (!entry) {
+    if (promoAttempts.size >= 10000) {
+      return res.status(429).json({ success: false, message: "Твърде много опити. Моля, опитай по-късно." });
+    }
+    entry = { count: 0, resetAt: now + 15 * 60 * 1000 };
+    promoAttempts.set(key, entry);
+  }
+  if (++entry.count > 20) {
+    return res.status(429).json({ success: false, message: "Твърде много опити. Моля, опитай по-късно." });
+  }
+  next();
+};
+
+const checkPromoCode = (data) => validatePromoCode(data, {
+  client: sheetsAvailable ? client : null,
+  sheetsId: process.env.SHEETS_ID,
+  calendarUrl: process.env.CALENDAR_ICS_URL,
+});
+
+app.post("/validate-promo", limitPromoAttempts, async (req, res) => {
+  try {
+    const promo = await checkPromoCode(req.body);
+    if (!promo) {
+      return res.status(400).json({ success: false, message: "Промо кодът е невалиден или не важи за това събитие." });
+    }
+    return res.json({
+      success: true,
+      isEarlyBird: promo.isEarlyBird,
+      basePrice: promo.basePrice,
+      promoPrice: promo.promoPrice,
+    });
+  } catch (error) {
+    console.error("Promo code validation unavailable:", error.message);
+    return res.status(503).json({ success: false, message: "Проверката на промо кодове временно не е достъпна. Моля, опитай отново." });
+  }
+});
+
 // Form submission endpoint
 app.post("/submit-form", async (req, res) => {
   try {
@@ -594,8 +644,34 @@ app.post("/submit-form", async (req, res) => {
       });
     }
 
+    const prices = getEventPrices(eventDate);
+    if (!prices) {
+      return res.status(400).json({
+        success: false,
+        message: "Невалидна дата на събитието. Моля, избери събитието отново.",
+      });
+    }
+
     // Calculate pricing (needed for both sheets and email)
     const participantCount = formData.participantCount || 1;
+    let promo = null;
+    if (formData.promoCode !== undefined) {
+      if (!Number.isInteger(participantCount) || participantCount < 1 || participantCount > 5 || formData.specialEventId) {
+        return res.status(400).json({ success: false, message: "Промо кодът не важи за това записване." });
+      }
+      let limited = false;
+      limitPromoAttempts(req, res, () => { limited = true; });
+      if (!limited) return;
+      try {
+        promo = await checkPromoCode(formData);
+      } catch (error) {
+        console.error("Promo code validation unavailable:", error.message);
+        return res.status(503).json({ success: false, message: "Проверката на промо кодове временно не е достъпна. Моля, опитай отново." });
+      }
+      if (!promo || promo.isEarlyBird !== formData.promoIsEarlyBird) {
+        return res.status(400).json({ success: false, message: "Промо кодът или цената са променени. Моля, провери кода отново." });
+      }
+    }
     let selectedOptions = null;
     if (formData.specialEventId) {
       if (!Number.isInteger(participantCount) || participantCount < 1 || participantCount > 5 ||
@@ -654,22 +730,24 @@ app.post("/submit-form", async (req, res) => {
       eventDateTime = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // Default to 7 days from now
     }
 
+    if (promo) eventDateTime = promo.eventStart;
     const now = new Date();
     const hoursUntilEvent = (eventDateTime - now) / (1000 * 60 * 60);
 
-    const isEarlyBird = hoursUntilEvent > 72;
-    const basePrice = isEarlyBird ? 18 : 21;
+    const isEarlyBird = promo ? promo.isEarlyBird : hoursUntilEvent > 72;
+    const basePrice = isEarlyBird ? prices.earlyBird : prices.regular;
+    const promoPrice = promo ? promo.promoPrice : null;
     let finalPriceForSheets;
 
     // Calculate payment deadline (72 hours before event) and late fees
     const paymentDeadline = new Date(eventDateTime - 72 * 60 * 60 * 1000);
-    const isCurrentlyEarlyBird = hoursUntilEvent > 72;
+    const isCurrentlyEarlyBird = isEarlyBird;
 
     let paymentDeadlineMessage = null;
     let lateFeeAmount = null;
 
     if (isCurrentlyEarlyBird && !selectedOptions) {
-      lateFeeAmount = formatConfirmationPrice(21, participantCount, false);
+      lateFeeAmount = formatConfirmationPrice(prices.regular, participantCount, false, promo ? 21 : null);
 
       paymentDeadlineMessage = paymentDeadline.toLocaleDateString("bg-BG", {
         day: "2-digit",
@@ -682,6 +760,9 @@ app.post("/submit-form", async (req, res) => {
 
     const priceLabel = isEarlyBird ? "EARLY BIRD" : "LAST MINUTE";
     finalPriceForSheets = `${priceLabel}: ${basePrice * participantCount} € (${basePrice} € x ${participantCount} участника)`;
+    if (promo) {
+      finalPriceForSheets = `${priceLabel}: ${promoPrice + basePrice * (participantCount - 1)} € (промо: ${promoPrice} € за първия участник; ${basePrice} € x ${participantCount - 1})`;
+    }
     const optionDetails = selectedOptions?.map((option, index) =>
       `Участник ${index + 1}: ${option.name} (${formatEuro(option.priceCents)})`,
     );
@@ -754,7 +835,7 @@ app.post("/submit-form", async (req, res) => {
           eventLocation: formData.eventLocation,
           phone: formData.phone,
           source: formData.source,
-          finalPrice: selectedOptions ? formatEuro(selectedOptions.reduce((sum, option) => sum + option.priceCents, 0)) : formatConfirmationPrice(basePrice, participantCount, isEarlyBird),
+          finalPrice: selectedOptions ? formatEuro(selectedOptions.reduce((sum, option) => sum + option.priceCents, 0)) : formatConfirmationPrice(basePrice, participantCount, isEarlyBird, promoPrice),
           optionDetails,
           participantCount: participantCount,
           participantNames: formData.participantNames || [formData.name],

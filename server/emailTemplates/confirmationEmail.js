@@ -2,8 +2,14 @@ export function formatConfirmationPrice(
   unitPrice,
   participantCount,
   isEarlyBird,
+  promoPrice = null,
 ) {
   const tier = isEarlyBird ? "🕊️ EARLY BIRD" : "⏰ LAST MINUTE";
+  if (promoPrice !== null) {
+    const total = promoPrice + unitPrice * (participantCount - 1);
+    const additional = participantCount > 1 ? ` + ${unitPrice} € x ${participantCount - 1}` : "";
+    return `${total} € (${tier}) (промо: ${promoPrice} € за първия участник${additional})`;
+  }
   const breakdown =
     participantCount > 1
       ? ` (${unitPrice} € x ${participantCount} участника)`

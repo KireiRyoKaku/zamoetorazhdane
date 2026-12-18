@@ -2,6 +2,7 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { google } from "googleapis";
 import ical from "node-ical";
+import { getCalendarEventId } from "./specialEvents.js";
 import {
   formatConfirmationPrice,
   getConfirmationEmailHTML,
@@ -22,6 +23,8 @@ process.env.REPLY_TO = "sender@example.test";
 let sheetsError;
 let mailError;
 let jwtOptions;
+let promoRows = [];
+let promoReadError = false;
 const sentMessages = [];
 const savedRows = [];
 
@@ -40,6 +43,11 @@ google.sheets = () => ({
       async append(options) {
         if (sheetsError) throw new Error("Sheets unavailable");
         savedRows.push(options.resource.values[0]);
+      },
+      async get(options) {
+        assert.equal(options.range, "'PromoCodes'!A2:A");
+        if (promoReadError) throw new Error("Sheets unavailable");
+        return { data: { values: promoRows } };
       },
     },
   },
@@ -236,4 +244,117 @@ test("custom option details appear in both emails without a late fee", () => {
   assert.match(userEmail, /Art &lt;craft&gt; \(25 €\)/);
   assert.doesNotMatch(userEmail, /EARLY BIRD|LAST MINUTE|дължимата сума е/);
   assert.match(getAdminNotificationHTML(data), /Art &lt;craft&gt; \(25 €\)/);
+});
+
+test("event-year rates are used for Sheets and confirmation emails", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: new Date("2026-12-27T09:00:00Z") });
+  const decodeMessage = (message) => {
+    const mime = Buffer.from(message.options.requestBody.raw, "base64url").toString();
+    return Buffer.from(
+      mime.replace(/=\r?\n/g, "").replace(/=([0-9A-F]{2})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16))),
+      "latin1",
+    ).toString("utf8");
+  };
+  const registration = { eventDate: "01.01.2027", eventTime: "12:00", participantCount: 2 };
+  assert.equal((await submit(registration)).status, 200);
+  assert.match(savedRows.at(-1)[10], /EARLY BIRD: 40 € \(20 € x 2/);
+  const earlyEmail = decodeMessage(sentMessages.at(-2));
+  assert.match(earlyEmail, /40 € \(🕊️ EARLY BIRD\)/);
+  assert.match(earlyEmail, /50 € \(⏰ LAST MINUTE\)/);
+
+  assert.equal((await submit({ ...registration, eventDate: "31.12.2026" })).status, 200);
+  assert.match(savedRows.at(-1)[10], /EARLY BIRD: 36 € \(18 € x 2/);
+  assert.match(decodeMessage(sentMessages.at(-2)), /42 € \(⏰ LAST MINUTE\)/);
+
+  t.mock.timers.setTime(new Date("2026-12-31T09:00:00Z").getTime());
+  assert.equal((await submit(registration)).status, 200);
+  assert.match(savedRows.at(-1)[10], /LAST MINUTE: 50 € \(25 € x 2/);
+  const lateEmail = decodeMessage(sentMessages.at(-2));
+  assert.match(lateEmail, /50 € \(⏰ LAST MINUTE\)/);
+  assert.doesNotMatch(lateEmail, /дължимата сума е/);
+});
+
+test("promo codes use private sheet and first-participant rates in pricing and emails", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: new Date("2026-12-27T09:00:00Z") });
+  process.env.CALENDAR_ICS_URL = "https://calendar.example.test/feed";
+  const originalFromURL = ical.async.fromURL;
+  const calendarEvent = {
+    type: "VEVENT", uid: "promo-event@example.test", summary: "Regular event",
+    location: "Sofia", start: new Date("2027-01-01T10:00:00Z"),
+  };
+  ical.async.fromURL = (_url, _options, callback) => callback(null, { calendarEvent });
+  promoRows = [["PRIVATE-TEST-CODE"]];
+  const data = {
+    promoCode: " private-test-code ", eventId: getCalendarEventId(calendarEvent.uid), event: "Regular event",
+    eventDate: "01.01.2027, петък", eventTime: "12:00", eventLocation: "Sofia",
+    participantCount: 2, participantNames: ["Test User", "Other User"],
+  };
+  const validate = (body) => fetch(url.replace("/submit-form", "/validate-promo"), {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  });
+  const decodeMessage = (message) => {
+    const mime = Buffer.from(message.options.requestBody.raw, "base64url").toString();
+    return Buffer.from(
+      mime.replace(/=\r?\n/g, "").replace(/=([0-9A-F]{2})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16))),
+      "latin1",
+    ).toString("utf8");
+  };
+  try {
+    const preview = await validate(data);
+    assert.equal(preview.status, 200);
+    assert.deepEqual(await preview.json(), { success: true, isEarlyBird: true, basePrice: 20, promoPrice: 18 });
+
+    const rowsBefore = savedRows.length;
+    assert.equal((await submit({ ...data, promoIsEarlyBird: true })).status, 200);
+    assert.match(savedRows.at(-1)[10], /EARLY BIRD: 38 €.*18 €.*20 € x 1/);
+    const earlyEmail = decodeMessage(sentMessages.at(-2));
+    assert.match(earlyEmail, /38 € \(🕊️ EARLY BIRD\)/);
+    assert.match(earlyEmail, /46 € \(⏰ LAST MINUTE\)/);
+    assert.doesNotMatch(earlyEmail, /PRIVATE-TEST-CODE/i);
+    assert.doesNotMatch(JSON.stringify(savedRows.at(-1)), /PRIVATE-TEST-CODE/i);
+    const adminEmail = decodeMessage(sentMessages.at(-1));
+    assert.match(adminEmail, /EARLY BIRD: 38 €/);
+    assert.doesNotMatch(adminEmail, /PRIVATE-TEST-CODE/i);
+
+    assert.equal((await validate({ ...data, promoCode: "incorrect" })).status, 400);
+    assert.equal((await validate({ ...data, eventDate: "02.01.2027" })).status, 400);
+    calendarEvent.start = new Date("2026-12-31T10:00:00Z");
+    const oldPricePreview = await validate({ ...data, eventDate: "31.12.2026" });
+    assert.deepEqual(await oldPricePreview.json(), { success: true, isEarlyBird: true, basePrice: 18, promoPrice: 18 });
+    calendarEvent.start = new Date("2027-01-01T10:00:00Z");
+
+    promoRows = [];
+    assert.equal((await submit({ ...data, promoIsEarlyBird: true })).status, 400);
+    assert.equal(savedRows.length, rowsBefore + 1);
+    promoRows = [["PRIVATE-TEST-CODE"]];
+    calendarEvent.summary = "S! Custom event";
+    assert.equal((await validate({ ...data, event: calendarEvent.summary })).status, 400);
+    calendarEvent.summary = "Regular event";
+    promoReadError = true;
+    assert.equal((await validate(data)).status, 503);
+    promoReadError = false;
+
+    t.mock.timers.setTime(new Date("2026-12-31T09:00:00Z").getTime());
+    assert.equal((await submit({ ...data, promoIsEarlyBird: true })).status, 400);
+    const latePreview = await validate(data);
+    assert.deepEqual(await latePreview.json(), { success: true, isEarlyBird: false, basePrice: 25, promoPrice: 21 });
+    assert.equal((await submit({ ...data, promoIsEarlyBird: false })).status, 200);
+    assert.match(savedRows.at(-1)[10], /LAST MINUTE: 46 €.*21 €.*25 € x 1/);
+    assert.match(decodeMessage(sentMessages.at(-2)), /46 € \(⏰ LAST MINUTE\)/);
+  } finally {
+    promoRows = [];
+    promoReadError = false;
+    ical.async.fromURL = originalFromURL;
+    delete process.env.CALENDAR_ICS_URL;
+  }
+});
+
+test("promo validation attempts are rate limited", async () => {
+  let response;
+  for (let i = 0; i < 21; i++) {
+    response = await fetch(url.replace("/submit-form", "/validate-promo"), {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: "{}",
+    });
+  }
+  assert.equal(response.status, 429);
 });

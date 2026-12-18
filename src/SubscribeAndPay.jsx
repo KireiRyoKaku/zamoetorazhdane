@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { useLocation, useParams, useNavigate } from "react-router-dom";
-import { differenceInHours } from "date-fns";
+import { getEventPrices } from "../server/eventPricing.js";
 import { API_URL } from "../utils/apiConfig.js";
 import { getEvents } from "../utils/events.js";
 import { getEventDisplayName } from "../utils/eventCity.js";
@@ -65,6 +65,10 @@ const SubscribeAndPay = () => {
   const [isDescriptionExpanded, setIsDescriptionExpanded] = useState(false);
   const [showParticipantInfoPopup, setShowParticipantInfoPopup] =
     useState(false);
+  const [promoCode, setPromoCode] = useState("");
+  const [appliedPromo, setAppliedPromo] = useState(null);
+  const [promoError, setPromoError] = useState("");
+  const [isApplyingPromo, setIsApplyingPromo] = useState(false);
   const [selectedOptionIds, setSelectedOptionIds] = useState(["", "", "", "", ""]);
   const [optionIcons] = useState(() => {
     const icons = [IoEllipse, IoSquare, IoTriangle, IoStar];
@@ -241,11 +245,16 @@ const SubscribeAndPay = () => {
         </div>
       );
     }
-    const difference = differenceInHours(getEventDateTime(), currentDate);
-    const basePrice = difference > 72 ? 18 : 21;
+    const prices = getEventPrices(eventDate);
+    const difference = (getEventDateTime() - currentDate) / (1000 * 60 * 60);
+    if (!prices || !Number.isFinite(difference)) {
+      return <p className="text-base text-red-700" role="alert">Цената за това събитие не е достъпна. Моля, избери събитието отново.</p>;
+    }
+    const isEarlyBird = appliedPromo ? appliedPromo.isEarlyBird : difference > 72;
+    const basePrice = appliedPromo ? appliedPromo.basePrice : isEarlyBird ? prices.earlyBird : prices.regular;
     const count = formData.participantCount;
-    const totalPrice = basePrice * count;
-    const priceLabel = difference > 72 ? "EARLY BIRD" : "LAST MINUTE";
+    const totalPrice = appliedPromo ? appliedPromo.promoPrice + basePrice * (count - 1) : basePrice * count;
+    const priceLabel = isEarlyBird ? "EARLY BIRD" : "LAST MINUTE";
     const PriceIcon = priceLabel === "EARLY BIRD" ? FaDove : FaClock;
 
     return (
@@ -258,24 +267,67 @@ const SubscribeAndPay = () => {
           <div className="font-bold text-fourth">
             Актуална цена: {priceLabel} -{" "}
             <span className="text-secondary">{totalPrice} €</span>
-            {count > 1 && ` (${basePrice} € x ${count})`}
+            {appliedPromo
+              ? ` (промо: ${appliedPromo.promoPrice} € за първия участник${count > 1 ? ` + ${basePrice} € x ${count - 1}` : ""})`
+              : count > 1 && ` (${basePrice} € x ${count})`}
           </div>
+          {appliedPromo && (
+            <p className="relative mt-1 text-sm text-fourth">
+              Промо отстъпка: {basePrice - appliedPromo.promoPrice} € за първия участник
+            </p>
+          )}
         </div>
           <div className="mt-2 space-y-1 text-sm text-fourth">
           <p className="flex flex-nowrap items-center gap-1 whitespace-nowrap text-[11px]">
             <FaDove aria-hidden="true" className="h-4 w-4 shrink-0 text-secondary" />
               <strong>EARLY BIRD</strong>{" "}
-              <span className="text-[10px]">(&gt;72 часа преди събитието)</span>: 18,00 €
+              <span className="text-[10px]">(&gt;72 часа преди събитието)</span>: {prices.earlyBird},00 €
             </p>
           <p className="flex flex-nowrap items-center gap-1 whitespace-nowrap text-[11px]">
             <FaClock aria-hidden="true" className="h-4 w-4 shrink-0 text-secondary" />
               <strong>LAST MINUTE</strong>{" "}
-              <span className="text-[10px]">(&lt;72 часа преди събитието)</span>: 21,00 €
+              <span className="text-[10px]">(&lt;72 часа преди събитието)</span>: {prices.regular},00 €
             </p>
           </div>
         
       </div>
     );
+  };
+
+  const applyPromoCode = async () => {
+    if (!promoCode.trim()) {
+      setPromoError("Моля, въведи промо код.");
+      return;
+    }
+    setIsApplyingPromo(true);
+    setPromoError("");
+    setAppliedPromo(null);
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 45000);
+    try {
+      const response = await fetch(`${API_URL}/validate-promo`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          promoCode, eventId, event: eventSummary, eventDate, eventTime, eventLocation,
+        }),
+        signal: controller.signal,
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.message || "Промо кодът не може да бъде проверен.");
+      if (typeof result.isEarlyBird !== "boolean" ||
+          !Number.isFinite(result.basePrice) || !Number.isFinite(result.promoPrice)) {
+        throw new Error("Невалиден отговор при проверката на промо кода.");
+      }
+      setAppliedPromo(result);
+    } catch (error) {
+      setPromoError(error.name === "AbortError"
+        ? "Проверката отне твърде много време. Моля, опитай отново."
+        : error.message || "Промо кодът не може да бъде проверен.");
+    } finally {
+      window.clearTimeout(timeout);
+      setIsApplyingPromo(false);
+    }
   };
 
   const handleSubmit = async (e) => {
@@ -285,24 +337,38 @@ const SubscribeAndPay = () => {
       setError("Моля, избери вариант за всеки участник.");
       return;
     }
+    if (!isCustomEvent && promoCode.trim() && !appliedPromo) {
+      setError("Моля, приложи промо кода или го премахни.");
+      return;
+    }
+    const prices = getEventPrices(eventDate);
+    const difference = (getEventDateTime() - new Date()) / (1000 * 60 * 60);
+    if (!prices || (!isCustomEvent && !Number.isFinite(difference))) {
+      setError("Невалидна дата на събитието. Моля, избери събитието отново.");
+      return;
+    }
     setIsSubmitting(true);
     setError(null);
     const controller = new AbortController();
     const timeout = window.setTimeout(() => controller.abort(), 45000);
 
-    // Calculate price for submission
-    const now = new Date();
-    const eventDateTime = new Date(eventDate);
-    const difference = (eventDateTime - now) / (1000 * 60 * 60); // hours
-
-    const basePrice = difference > 72 ? 18 : 21;
-    let calculatedPrice = basePrice * formData.participantCount;
+    const basePrice = difference > 72 ? prices.earlyBird : prices.regular;
+    const calculatedPrice = appliedPromo
+      ? appliedPromo.promoPrice + appliedPromo.basePrice * (formData.participantCount - 1)
+      : basePrice * formData.participantCount;
 
     const submissionData = {
       ...formData,
       event: eventSummary,
       eventDate,
       ...(!isCustomEvent && { price: calculatedPrice }),
+      ...(appliedPromo && !isCustomEvent && {
+        promoCode,
+        eventId,
+        eventTime,
+        eventLocation,
+        promoIsEarlyBird: appliedPromo.isEarlyBird,
+      }),
       ...(isCustomEvent && {
         specialEventId: eventId,
         selectedOptionIds: selectedOptionIds.slice(0, formData.participantCount),
@@ -663,6 +729,36 @@ const SubscribeAndPay = () => {
                   <div className="text-base text-fourth">
                     {priceOneTime()}
                   </div>
+                  {!isCustomEvent && (
+                    <div className="text-base">
+                      <label htmlFor="promo-code" className="block font-medium">Промо код</label>
+                      <div className="mt-1 flex gap-2">
+                        <input
+                          id="promo-code"
+                          type="text"
+                          value={promoCode}
+                          maxLength={128}
+                          disabled={isApplyingPromo || isSubmitting || registrationSaved}
+                          onChange={(e) => {
+                            setPromoCode(e.target.value);
+                            setAppliedPromo(null);
+                            setPromoError("");
+                          }}
+                          className="block h-12 min-w-0 flex-1 rounded-md border text-base shadow-sm focus:border-primary focus:ring-primary"
+                        />
+                        <button
+                          type="button"
+                          onClick={applyPromoCode}
+                          disabled={isApplyingPromo || isSubmitting || registrationSaved}
+                          className="rounded-md border border-primary bg-primary px-3 text-sm font-medium text-fourth disabled:opacity-50"
+                        >
+                          {isApplyingPromo ? "Проверка..." : "Приложи"}
+                        </button>
+                      </div>
+                      {promoError && <p role="alert" className="mt-1 text-sm text-red-700">{promoError}</p>}
+                      {appliedPromo && <p role="status" className="mt-1 text-sm">Промо кодът е приложен за първия участник.</p>}
+                    </div>
+                  )}
                 </div>
 
                 {/* Simple notification popup - appears only after adding first additional participant */}
@@ -833,7 +929,7 @@ const SubscribeAndPay = () => {
             <div className="flex justify-center">
               <Button
                 type="submit"
-                disabled={isSubmitting || registrationSaved || (isCustomEvent && !eventOptions.length)}
+                disabled={isSubmitting || isApplyingPromo || registrationSaved || (isCustomEvent && !eventOptions.length)}
               >
                 {isSubmitting ? (
                   <div className="flex items-center">
